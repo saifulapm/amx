@@ -1028,6 +1028,19 @@ mod tests {
         panic!("timed out waiting for {what}");
     }
 
+    /// The pane's current directory, once tmux can name it.
+    ///
+    /// tmux reads it from the process that holds the pane's terminal, so a
+    /// read before a new pane's process takes its terminal prints nothing.
+    fn current_path(server: &Server, pane: &PaneId) -> String {
+        let mut path = String::new();
+        until("the pane's directory", || {
+            path = server.pane_field(pane, "#{pane_current_path}").unwrap();
+            !path.is_empty()
+        });
+        path
+    }
+
     /// Start a server on this socket from a client whose cwd is `cwd`.
     ///
     /// A server takes its working directory from the client that started it,
@@ -1365,7 +1378,7 @@ mod tests {
             })
             .unwrap();
 
-        let path = server.pane_field(&pane, "#{pane_current_path}").unwrap();
+        let path = current_path(&server, &pane);
         assert_eq!(
             std::fs::canonicalize(path).unwrap(),
             std::fs::canonicalize(dir.path()).unwrap()
@@ -1385,7 +1398,7 @@ mod tests {
             })
             .unwrap();
 
-        let path = server.pane_field(&pane, "#{pane_current_path}").unwrap();
+        let path = current_path(&server, &pane);
         assert_eq!(
             std::fs::canonicalize(&path).ok(),
             std::fs::canonicalize(&dir).ok(),
