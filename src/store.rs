@@ -363,6 +363,11 @@ pub struct State {
     /// reliable sign of a running agent, so only the hooks can say an agent
     /// is still running.
     pub agents: u32,
+    /// How many of [`State::background`] are monitors the agent armed.
+    ///
+    /// claude counts them on the footer as it counts shells, so they hold the
+    /// turn the same way. They are kept apart only to be named.
+    pub monitors: u32,
     /// The question it is waiting on.
     pub question: Option<String>,
     /// The choices that question offers, in screen order. They belong to the
@@ -693,6 +698,7 @@ struct Wire {
     summary: Option<String>,
     background: u32,
     agents: u32,
+    monitors: u32,
     question: Option<Asked>,
     result: Option<String>,
     provisional: bool,
@@ -823,6 +829,7 @@ impl From<State> for Wire {
             summary,
             background,
             agents,
+            monitors,
             question,
             options,
             walked,
@@ -858,6 +865,7 @@ impl From<State> for Wire {
             summary,
             background,
             agents,
+            monitors,
             question: match (question, kind) {
                 // Nothing outstanding. Options without a question are dropped.
                 (None, None) => None,
@@ -930,6 +938,7 @@ impl From<Wire> for State {
             summary: wire.summary,
             background: wire.background,
             agents: wire.agents,
+            monitors: wire.monitors,
             question,
             options,
             walked,

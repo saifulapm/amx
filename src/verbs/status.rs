@@ -93,8 +93,9 @@ fn signals(
     };
     writeln!(
         out,
-        "background: {}, {}",
+        "background: {}, {}, {}",
         counted(background.shells, "shell"),
+        counted(background.monitors, "monitor"),
         counted(background.agents, "agent")
     )?;
     Ok(())

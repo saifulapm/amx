@@ -196,7 +196,7 @@ $ amx status --why abc-5vo
 hooks: Stop 42s ago
 screen: background_tasks, which leaves it to the record
 session file: idle (pid 4242)
-background: 1 shell, 0 agents
+background: 1 shell, 0 monitors, 0 agents
 ```
 
 ## result

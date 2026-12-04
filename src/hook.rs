@@ -650,28 +650,29 @@ fn injected(hooks: &Hooks, payload: &Value) -> bool {
 
 /// Background shells and other tasks the vendor reports still running.
 ///
-/// The list includes finished tasks, so only those marked running count. A
-/// task of type `shell` is a shell. So is a `monitor` that names a command:
-/// the agent armed it and waits on its lines, and claude counts it on the
-/// footer where it counts shells. A `monitor` with no command is claude's
-/// own. It arms one on every artifact it publishes, and that one runs as long
-/// as the session, so it would hold every later turn open. Anything else is
-/// an agent it started.
-fn running(payload: &Value) -> (u32, u32) {
+/// The list includes finished tasks, so only those marked running count,
+/// as shells, monitors and agents in that order. A task of type `shell` is a
+/// shell. A `monitor` that names a command is one the agent armed: it waits
+/// on its lines, and claude counts it on the footer where it counts shells.
+/// A `monitor` with no command is claude's own. It arms one on every artifact
+/// it publishes, and that one runs as long as the session, so it would hold
+/// every later turn open. Anything else is an agent it started.
+fn running(payload: &Value) -> (u32, u32, u32) {
     let Some(tasks) = payload["background_tasks"].as_array() else {
-        return (0, 0);
+        return (0, 0, 0);
     };
     tasks
         .iter()
         .filter(|task| task["status"] == "running")
-        .fold((0, 0), |(shells, agents), task| {
-            match task["type"].as_str() {
-                Some("shell") => (shells + 1, agents),
-                Some("monitor") if task["command"].is_string() => (shells + 1, agents),
-                Some("monitor") => (shells, agents),
-                _ => (shells, agents + 1),
-            }
-        })
+        .fold(
+            (0, 0, 0),
+            |(shells, monitors, agents), task| match task["type"].as_str() {
+                Some("shell") => (shells + 1, monitors, agents),
+                Some("monitor") if task["command"].is_string() => (shells, monitors + 1, agents),
+                Some("monitor") => (shells, monitors, agents),
+                _ => (shells, monitors, agents + 1),
+            },
+        )
 }
 
 /// Fold one payload into the state and meta.
@@ -727,9 +728,10 @@ fn apply_in(hooks: &Hooks, payload: &Value, state: &mut State, meta: &mut Meta) 
     // A subagent's finish lists every task still running, the only word on
     // them before the turn ends.
     if moment(hooks, payload) == Some(Moment::Returned) && payload["background_tasks"].is_array() {
-        let (shells, agents) = running(payload);
-        state.background = shells + agents;
+        let (shells, monitors, agents) = running(payload);
+        state.background = shells + monitors + agents;
         state.agents = agents;
+        state.monitors = monitors;
     }
     if let Some(sub) = payload["agent_id"].as_str() {
         match moment(hooks, payload)? {
@@ -819,6 +821,7 @@ fn apply_in(hooks: &Hooks, payload: &Value, state: &mut State, meta: &mut Meta) 
             if !injected(hooks, payload) {
                 state.background = 0;
                 state.agents = 0;
+                state.monitors = 0;
             }
             // A new turn clears the last answer, so a turn that ends without
             // one does not hand the old answer to `result`. A prompt the vendor
@@ -843,6 +846,7 @@ fn apply_in(hooks: &Hooks, payload: &Value, state: &mut State, meta: &mut Meta) 
             state.summary = None;
             state.background = 0;
             state.agents = 0;
+            state.monitors = 0;
             state.asks_all(asked(&payload["tool_input"]));
             state.kind = Some(Kind::Question);
             // Nothing else will report the wait: the vendor sends its idle
@@ -1063,15 +1067,16 @@ fn apply_in(hooks: &Hooks, payload: &Value, state: &mut State, meta: &mut Meta) 
 
         Moment::Ended => {
             state.turn_open = false;
-            let (shells, agents) = running(payload);
+            let (shells, monitors, agents) = running(payload);
             // A subagent's box outlives the turn that started the subagent,
             // but only while some subagent still runs.
             let held = state.asked_by.is_some() && agents > 0;
             if !held {
                 state.asks(None);
             }
-            state.background = shells + agents;
+            state.background = shells + monitors + agents;
             state.agents = agents;
+            state.monitors = monitors;
             // The model finished but its tasks have not. Callers wait on the
             // turn and the park timer ends it, and both are about the agent:
             // `_park` once took a pane whose shells were still running ten
@@ -2787,7 +2792,7 @@ mod tests {
     }
 
     #[test]
-    fn hook_a_monitor_the_agent_armed_holds_the_turn_as_a_shell_does() {
+    fn hook_a_monitor_the_agent_armed_holds_the_turn_and_is_counted_apart() {
         // A watch the agent armed runs a command and wakes the agent on each
         // line, so the turn that armed it is not over. claude counts it on its
         // footer where it counts shells (`· 1 monitor`). The artifact's own
@@ -2812,7 +2817,7 @@ mod tests {
             ]
         }));
         assert_eq!(state.state, Phase::Working);
-        assert_eq!((state.background, state.agents), (1, 0));
+        assert_eq!((state.background, state.monitors, state.agents), (1, 1, 0));
         assert_eq!(state.result.as_deref(), Some("The walk is running."));
         assert_eq!(parks_in(&state, 3_600), None, "and nothing takes its pane");
         assert_eq!(notice, None, "a working agent is on the wall already");

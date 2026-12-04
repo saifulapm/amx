@@ -175,24 +175,25 @@ pub fn background_is_running(running: Background) -> String {
         1 => format!("1 background {kind}"),
         n => format!("{n} background {kind}s"),
     };
-    let what = match (running.shells, running.agents) {
-        (shells, 0) => plural(shells, "shell"),
-        (0, agents) => plural(agents, "agent"),
-        (shells, agents) => format!(
-            "{} and {}",
-            plural(shells, "shell"),
-            plural(agents, "agent")
-        ),
+    let kinds: Vec<String> = [
+        (running.shells, "shell"),
+        (running.monitors, "monitor"),
+        (running.agents, "agent"),
+    ]
+    .into_iter()
+    .filter(|(n, _)| *n > 0)
+    .map(|(n, kind)| plural(n, kind))
+    .collect();
+    let what = match kinds.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => kinds.concat(),
     };
     format!("nothing to interrupt; {what} running")
 }
 
 /// The background work a record counts, when its model is at its prompt.
 fn at_rest(state: &State) -> Option<Background> {
-    (!state.turn_open && state.background > 0).then(|| Background {
-        shells: state.background.saturating_sub(state.agents),
-        agents: state.agents,
-    })
+    (!state.turn_open && state.background > 0).then(|| Background::of(state))
 }
 
 /// Classify one reading.
@@ -411,6 +412,7 @@ mod tests {
             what_is_running(&view),
             Cut::Background(Background {
                 shells: 1,
+                monitors: 0,
                 agents: 0
             })
         );
@@ -422,12 +424,14 @@ mod tests {
         // A verdict read off the screen counts although the record says idle.
         let mut screen = reading(Phase::Working, Evidence::Screen);
         screen.state.state = Phase::Idle;
-        screen.state.background = 3;
+        screen.state.background = 4;
         screen.state.agents = 1;
+        screen.state.monitors = 1;
         assert_eq!(
             what_is_running(&screen),
             Cut::Background(Background {
                 shells: 2,
+                monitors: 1,
                 agents: 1
             })
         );
@@ -435,22 +439,36 @@ mod tests {
 
     #[test]
     fn interrupt_names_the_background_work_it_found() {
-        let said = |shells, agents| background_is_running(Background { shells, agents });
+        let said = |shells, monitors, agents| {
+            background_is_running(Background {
+                shells,
+                monitors,
+                agents,
+            })
+        };
         assert_eq!(
-            said(1, 0),
+            said(1, 0, 0),
             "nothing to interrupt; 1 background shell running"
         );
         assert_eq!(
-            said(2, 0),
+            said(2, 0, 0),
             "nothing to interrupt; 2 background shells running"
         );
         assert_eq!(
-            said(0, 1),
+            said(0, 0, 1),
             "nothing to interrupt; 1 background agent running"
         );
         assert_eq!(
-            said(2, 3),
+            said(0, 1, 0),
+            "nothing to interrupt; 1 background monitor running"
+        );
+        assert_eq!(
+            said(2, 0, 3),
             "nothing to interrupt; 2 background shells and 3 background agents running"
+        );
+        assert_eq!(
+            said(1, 2, 1),
+            "nothing to interrupt; 1 background shell, 2 background monitors and 1 background agent running"
         );
     }
 
@@ -466,6 +484,7 @@ mod tests {
             running_now(&now),
             Cut::Background(Background {
                 shells: 1,
+                monitors: 0,
                 agents: 0
             })
         );

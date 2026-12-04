@@ -710,7 +710,10 @@ fn status_why_names_every_signal_the_state_is_read_from() {
     assert_eq!(line("screen: "), "screen: idle_prompt, which reads idle");
     let file = line("session file: ");
     assert!(file.starts_with("session file: idle (pid "), "{file}");
-    assert_eq!(line("background: "), "background: 1 shell, 0 agents");
+    assert_eq!(
+        line("background: "),
+        "background: 1 shell, 0 monitors, 0 agents"
+    );
 }
 
 #[test]

@@ -121,21 +121,34 @@ pub struct View {
     pub doing: Option<String>,
 }
 
-/// The background work an agent has running: shells and subagents.
+/// The background work an agent has running: shells, the monitors it armed
+/// and subagents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Background {
     pub shells: u32,
+    pub monitors: u32,
     pub agents: u32,
 }
 
-impl View {
-    /// The shells and subagents the record counts as running. Zeros when
-    /// none.
-    pub fn background(&self) -> Background {
-        Background {
-            shells: self.state.background.saturating_sub(self.state.agents),
-            agents: self.state.agents,
+impl Background {
+    /// What the record counts as running. A shell is whatever of the count
+    /// is neither an agent nor a monitor.
+    pub fn of(state: &State) -> Self {
+        Self {
+            shells: state
+                .background
+                .saturating_sub(state.agents + state.monitors),
+            monitors: state.monitors,
+            agents: state.agents,
         }
+    }
+}
+
+impl View {
+    /// The shells, monitors and subagents the record counts as running. Zeros
+    /// when none.
+    pub fn background(&self) -> Background {
+        Background::of(&self.state)
     }
 
     /// Whether the model is at its prompt while background work runs.
@@ -146,8 +159,9 @@ impl View {
         self.phase() == Phase::Working && !self.state.turn_open && self.state.background > 0
     }
 
-    /// The words shown for the state: `idle · 1 shell` at rest, `working · 2
-    /// subagents · 1 shell` in a turn with work out, `limited · resumes 15:00`
+    /// The words shown for the state: `idle · 1 shell` or `idle · 1 monitor`
+    /// at rest, `working · 2 subagents · 1 shell` in a turn with work out,
+    /// `limited · resumes 15:00`
     /// for a limit, `error: overloaded` for a turn an API error ended, else the
     /// phase's word.
     pub fn state_words(&self) -> String {
@@ -166,21 +180,34 @@ impl View {
             (_, Some(error)) => return format!("error: {error}"),
             _ => {}
         }
-        let Background { shells, agents } = self.background();
+        let Background {
+            shells,
+            monitors,
+            agents,
+        } = self.background();
         let counted = |n: u32, one: &str| match n {
             0 => None,
             1 => Some(format!("1 {one}")),
             n => Some(format!("{n} {one}s")),
         };
         let (word, counts) = match self.phase() {
-            Phase::Working if self.at_rest() => {
-                ("idle", [counted(shells, "shell"), counted(agents, "agent")])
-            }
+            Phase::Working if self.at_rest() => (
+                "idle",
+                [
+                    counted(shells, "shell"),
+                    counted(monitors, "monitor"),
+                    counted(agents, "agent"),
+                ],
+            ),
             Phase::Working if self.state.background > 0 => (
                 "working",
-                [counted(agents, "subagent"), counted(shells, "shell")],
+                [
+                    counted(agents, "subagent"),
+                    counted(shells, "shell"),
+                    counted(monitors, "monitor"),
+                ],
             ),
-            phase => (phase.word(), [None, None]),
+            phase => (phase.word(), [None, None, None]),
         };
         std::iter::once(word.to_string())
             .chain(counts.into_iter().flatten())
@@ -1397,6 +1424,7 @@ fn hear_what_went_unsaid(
                 the_line_goes_with_the_turn(current);
                 current.background = 0;
                 current.agents = 0;
+                current.monitors = 0;
             }
         })?;
         let ended = (to == Phase::Idle).then(|| {
@@ -2531,11 +2559,17 @@ Enter to select · ↑/↓ to navigate · Esc to cancel
     /// A view of a record the hooks left working, with `background` tasks
     /// running, `agents` of them subagents, and the turn open or closed.
     fn with_work_out(turn_open: bool, background: u32, agents: u32) -> View {
+        with_monitors_out(turn_open, background, agents, 0)
+    }
+
+    /// [`with_work_out`], with `monitors` of the tasks monitors.
+    fn with_monitors_out(turn_open: bool, background: u32, agents: u32, monitors: u32) -> View {
         View::new(
             meta(),
             State {
                 background,
                 agents,
+                monitors,
                 turn_open,
                 ..state(Phase::Working, 1_000)
             },
@@ -2551,7 +2585,7 @@ Enter to select · ↑/↓ to navigate · Esc to cancel
         assert_eq!(shell.json()["state"], "idle");
         assert_eq!(
             shell.json()["background"],
-            serde_json::json!({"shells": 1, "agents": 0})
+            serde_json::json!({"shells": 1, "monitors": 0, "agents": 0})
         );
         assert_eq!(with_work_out(false, 2, 0).state_words(), "idle · 2 shells");
         assert_eq!(with_work_out(false, 2, 2).state_words(), "idle · 2 agents");
@@ -2564,6 +2598,25 @@ Enter to select · ↑/↓ to navigate · Esc to cancel
     }
 
     #[test]
+    fn a_view_names_a_monitor_apart_from_a_shell() {
+        // claude's footer says `1 monitor`, so the row does too.
+        let watch = with_monitors_out(false, 1, 0, 1);
+        assert_eq!(watch.state_words(), "idle · 1 monitor");
+        assert_eq!(
+            watch.json()["background"],
+            serde_json::json!({"shells": 0, "monitors": 1, "agents": 0})
+        );
+        assert_eq!(
+            with_monitors_out(false, 4, 1, 2).state_words(),
+            "idle · 1 shell · 2 monitors · 1 agent"
+        );
+        assert_eq!(
+            with_monitors_out(true, 3, 1, 1).state_words(),
+            "working · 1 subagent · 1 shell · 1 monitor"
+        );
+    }
+
+    #[test]
     fn a_running_turn_names_its_subagents_and_shells_beside_working() {
         let turn = with_work_out(true, 3, 2);
         assert!(!turn.at_rest());
@@ -2573,6 +2626,7 @@ Enter to select · ↑/↓ to navigate · Esc to cancel
             turn.background(),
             Background {
                 shells: 1,
+                monitors: 0,
                 agents: 2
             }
         );
@@ -2584,7 +2638,7 @@ Enter to select · ↑/↓ to navigate · Esc to cancel
         assert_eq!(working.state_words(), "working");
         assert_eq!(
             working.json()["background"],
-            serde_json::json!({"shells": 0, "agents": 0})
+            serde_json::json!({"shells": 0, "monitors": 0, "agents": 0})
         );
         let idle = View::new(
             meta(),
