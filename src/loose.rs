@@ -395,11 +395,16 @@ mod tests {
 
     #[test]
     fn only_a_process_whose_command_line_names_claude_counts_as_one() {
+        // A shell waiting on its input, run on a script named `claude`. A
+        // symlink to `sleep` under that name does not last: where `sleep` is
+        // one of a multicall coreutils, it refuses the name and exits before
+        // the reads below.
         let dir = tempfile::tempdir().unwrap();
         let named = dir.path().join("claude");
-        std::os::unix::fs::symlink("/bin/sleep", &named).unwrap();
-        let mut claude = std::process::Command::new(&named)
-            .arg("30")
+        std::fs::write(&named, "read _\n").unwrap();
+        let mut claude = std::process::Command::new("/bin/sh")
+            .arg(&named)
+            .stdin(std::process::Stdio::piped())
             .spawn()
             .unwrap();
         let mut other = std::process::Command::new("/bin/sleep")
