@@ -335,6 +335,29 @@ fn the_listing_reads_an_agent_at_its_prompt_with_a_shell_out_as_idle() {
 }
 
 #[test]
+fn the_listing_reads_an_agent_waiting_on_its_monitor_as_it_does_one_with_a_shell() {
+    // The agent armed a watch and ended its turn to wait on it. claude lists
+    // the watch on the Stop and counts it on the footer, so the turn is held
+    // the way a shell holds it. It read `done` while the watch still ran.
+    let amx = Harness::new();
+    amx.play("walk-watch-a1b", "rests-with-a-monitor");
+    amx.until_shown("walk-watch-a1b", "auto mode on · 1 monitor");
+
+    let out = amx.amx(&["ls"]);
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.starts_with("idle · 1 shell walk-watch-a1b"), "{text}");
+
+    let listed = ls(&amx);
+    assert_eq!(listed[0]["state"], "idle", "{}", listed[0]);
+    assert_eq!(
+        listed[0]["background"],
+        json!({"shells": 1, "agents": 0}),
+        "{}",
+        listed[0]
+    );
+}
+
+#[test]
 fn a_record_that_has_gone_quiet_falls_back_to_the_screen() {
     // The pane is at the idle prompt and the record has heard nothing for a
     // long time.

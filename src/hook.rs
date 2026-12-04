@@ -651,21 +651,25 @@ fn injected(hooks: &Hooks, payload: &Value) -> bool {
 /// Background shells and other tasks the vendor reports still running.
 ///
 /// The list includes finished tasks, so only those marked running count. A
-/// task of type `shell` is a shell; anything else is an agent it started,
-/// except a `monitor`. claude arms one on every artifact it publishes, and it
-/// runs as long as the session, so it would hold every later turn open.
+/// task of type `shell` is a shell. So is a `monitor` that names a command:
+/// the agent armed it and waits on its lines, and claude counts it on the
+/// footer where it counts shells. A `monitor` with no command is claude's
+/// own. It arms one on every artifact it publishes, and that one runs as long
+/// as the session, so it would hold every later turn open. Anything else is
+/// an agent it started.
 fn running(payload: &Value) -> (u32, u32) {
     let Some(tasks) = payload["background_tasks"].as_array() else {
         return (0, 0);
     };
     tasks
         .iter()
-        .filter(|task| task["status"] == "running" && task["type"] != "monitor")
+        .filter(|task| task["status"] == "running")
         .fold((0, 0), |(shells, agents), task| {
-            if task["type"] == "shell" {
-                (shells + 1, agents)
-            } else {
-                (shells, agents + 1)
+            match task["type"].as_str() {
+                Some("shell") => (shells + 1, agents),
+                Some("monitor") if task["command"].is_string() => (shells + 1, agents),
+                Some("monitor") => (shells, agents),
+                _ => (shells, agents + 1),
             }
         })
 }
@@ -2780,6 +2784,38 @@ mod tests {
         assert_eq!(state.agents, 0);
         assert_eq!(state.background, 0);
         assert_eq!(state.result.as_deref(), Some("m8 has landed."));
+    }
+
+    #[test]
+    fn hook_a_monitor_the_agent_armed_holds_the_turn_as_a_shell_does() {
+        // A watch the agent armed runs a command and wakes the agent on each
+        // line, so the turn that armed it is not over. claude counts it on its
+        // footer where it counts shells (`· 1 monitor`). The artifact's own
+        // watch beside it still counts for nothing.
+        let (state, _, notice) = fold(json!({
+            "hook_event_name": "Stop",
+            "last_assistant_message": "The walk is running.",
+            "background_tasks": [
+                {
+                    "id": "bmtwmuxfu",
+                    "type": "monitor",
+                    "status": "running",
+                    "command": "tail -n0 -F walk.log | grep --line-buffered step",
+                    "description": "walk.log steps"
+                },
+                {
+                    "id": "sahxesowp",
+                    "type": "monitor",
+                    "status": "running",
+                    "description": "live updates for artifact https://claude.ai/artifact/Ktg7WvEGeSC9VGBad6HvLX (auto-armed on publish)"
+                }
+            ]
+        }));
+        assert_eq!(state.state, Phase::Working);
+        assert_eq!((state.background, state.agents), (1, 0));
+        assert_eq!(state.result.as_deref(), Some("The walk is running."));
+        assert_eq!(parks_in(&state, 3_600), None, "and nothing takes its pane");
+        assert_eq!(notice, None, "a working agent is on the wall already");
     }
 
     #[test]

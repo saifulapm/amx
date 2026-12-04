@@ -1,0 +1,9 @@
+# An agent whose turn ended with a monitor it armed still running. claude is
+# back at its prompt and counts the monitor on its footer. The payload and the
+# footer are claude 2.1.333's, at 80 columns.
+hook SessionStart {"source": "startup"}
+hook UserPromptSubmit {"prompt": "watch the walk"}
+hook Stop {"last_assistant_message": "armed", "background_tasks": [{"command": "sleep 900", "description": "walk.log steps", "id": "bfei6zh3i", "status": "running", "type": "monitor"}]}
+print ❯
+print   ⏵⏵ auto mode on · 1 monitor · ↓ to manage
+sleep 600000
