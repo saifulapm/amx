@@ -121,6 +121,18 @@ fn a_wait_holds_on_an_agent_at_its_prompt_with_a_shell_out() {
 }
 
 #[test]
+fn a_wait_holds_on_an_agent_waiting_on_a_monitor_it_armed() {
+    // The agent ended its turn to wait on its watch, so its work is not over.
+    let amx = Harness::new();
+    amx.play("walk-watch-a1b", "rests-with-a-monitor");
+    amx.until_shown("walk-watch-a1b", "auto mode on · 1 monitor");
+
+    let out = amx.amx(&["wait", "walk-watch-a1b", "--timeout", "5"]);
+    assert_eq!(code(&out), 3, "{}", stderr(&out));
+    assert_eq!(stdout(&out), "", "the watch has not finished");
+}
+
+#[test]
 fn an_agent_stopped_on_a_question_is_one_the_caller_can_act_on() {
     // `waiting` counts as settled: the question arrives mid-wait, and a caller
     // that is not told about it cannot answer it.
