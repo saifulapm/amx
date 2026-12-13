@@ -299,6 +299,23 @@ fn wiring_check(found: &VendorWiring) -> Check {
         Wire::Hooks { .. } => return hooks_check(who, &found.wire, &found.wired),
     };
 
+    if let Wire::Plugin { path, .. } = hooks.wire
+        && let Some(config_dir) = found
+            .wire
+            .ancestors()
+            .nth(Path::new(path).components().count())
+        && let Some(plugin) = shadowing(config_dir)
+    {
+        return Check::wrong(
+            "hooks",
+            format!(
+                "{who}: loads {plugin}, installed in {}, in place of the {what} at {wire}",
+                config_dir.display()
+            ),
+            format!("run `{who} plugin uninstall {plugin}`"),
+        );
+    }
+
     match &found.wired {
         // Named in the vendor's own terms: pi loads an extension, claude a
         // plugin.
@@ -325,6 +342,29 @@ fn wiring_check(found: &VendorWiring) -> Check {
             },
         ),
     }
+}
+
+/// The installed, enabled plugin that has amx's plugin's name under
+/// `config_dir`, so claude loads it in place of amx's.
+///
+/// claude 2.1.346 loads no skills-dir plugin whose name an installed plugin it
+/// has enabled already uses. Account homes share `settings.json` by link but
+/// not `plugins/`, so a plugin the shared settings enable takes the name only
+/// in a home it is installed in.
+fn shadowing(config_dir: &Path) -> Option<String> {
+    let read = |name: &str| -> Option<serde_json::Value> {
+        serde_json::from_str(&std::fs::read_to_string(config_dir.join(name)).ok()?).ok()
+    };
+    let settings = read("settings.json")?;
+    let installed = read("plugins/installed_plugins.json")?;
+    let installed = installed["plugins"].as_object()?;
+    settings["enabledPlugins"]
+        .as_object()?
+        .iter()
+        .filter(|(_, on)| **on == true)
+        .map(|(plugin, _)| plugin)
+        .find(|plugin| plugin.split('@').next() == Some("amx") && installed.contains_key(*plugin))
+        .cloned()
 }
 
 /// Whether amx's hook groups are in the vendor's hooks file and trusted in its
@@ -1944,6 +1984,60 @@ mod tests {
             .collect::<Vec<_>>(),
             ["claude", "pi"],
             "pi is installed here, so it is asked about too"
+        );
+    }
+
+    #[test]
+    fn doctor_fails_the_claude_plugin_an_installed_amx_plugin_shadows() {
+        // claude 2.1.346 loads no skills-dir plugin whose name an installed,
+        // enabled plugin already has: "amx@skills-dir: Not loaded — the name
+        // "amx" is already taken by an installed plugin (amx@amx)". A
+        // marketplace amx from before 6c57e97 wires seven events and no
+        // SubagentStop, so a long turn's subagent count only climbs.
+        let home = TempDir::new().unwrap();
+        let claude = home.path().join(".claude");
+        install::install_wire(
+            &crate::vendor::claude::HOOKS.wire,
+            home.path(),
+            &install::no_env,
+            1,
+        )
+        .unwrap();
+        let judged = || wiring_check(&wirings("claude", home.path(), &install::no_env, None)[0]);
+        let enabled = |on: bool| {
+            let settings = serde_json::json!({ "enabledPlugins": { "amx@amx": on } });
+            std::fs::write(claude.join("settings.json"), settings.to_string()).unwrap();
+        };
+
+        // Enabled, but installed under another account's home: the settings
+        // file is shared, the plugins directory is not.
+        enabled(true);
+        let elsewhere = judged();
+        assert!(elsewhere.is_ok(), "{elsewhere:?}");
+
+        // Installed, but disabled.
+        std::fs::create_dir_all(claude.join("plugins")).unwrap();
+        let installed = serde_json::json!({ "version": 2, "plugins": { "amx@amx": [{
+            "scope": "user",
+            "installPath": claude.join("plugins/cache/amx/amx/b9ec7546d691"),
+            "version": "b9ec7546d691",
+        }] } });
+        std::fs::write(
+            claude.join("plugins/installed_plugins.json"),
+            installed.to_string(),
+        )
+        .unwrap();
+        enabled(false);
+        let disabled = judged();
+        assert!(disabled.is_ok(), "{disabled:?}");
+
+        // Installed and enabled: claude loads that copy and not amx's.
+        enabled(true);
+        let shadowed = judged();
+        assert!(!shadowed.is_ok(), "{shadowed:?}");
+        assert!(
+            shadowed.found.contains("amx@amx"),
+            "names the plugin claude loads instead: {shadowed:?}"
         );
     }
 

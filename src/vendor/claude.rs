@@ -179,7 +179,8 @@ pub const HOOKS: Hooks = Hooks {
     // A plugin in the skills directory rather than entries in
     // `~/.claude/settings.json`: claude loads a directory there that has a
     // manifest as `<name>@skills-dir`, for every project, read live, and the
-    // person's settings are never opened (2.1.270).
+    // person's settings are never written (2.1.270). An installed plugin
+    // named amx takes precedence over it; doctor reads the settings for one.
     wire: Wire::Plugin {
         dir_env: "CLAUDE_CONFIG_DIR",
         dir: ".claude/skills/amx",
