@@ -824,7 +824,10 @@ fn config_dirs_ran_under(root: &Path) -> BTreeSet<PathBuf> {
 /// home's is the same plugin and is judged where `wiring` already judged it.
 fn judge_under(wiring: &mut VendorWiring, dirs: &BTreeSet<PathBuf>, home: &Path) {
     let Some(Hooks {
-        wire: wire @ Wire::Plugin { dir_env, .. },
+        wire: wire @ Wire::Plugin {
+            dir_env: Some(dir_env),
+            ..
+        },
         ..
     }) = wiring.hooks
     else {

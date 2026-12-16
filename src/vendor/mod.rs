@@ -224,11 +224,15 @@ pub enum Wire {
     },
     /// A plugin directory of amx's own; `files` are paths relative to it.
     /// The vendor's hook runner reads the hook config inside it, so no file of
-    /// the person's is edited. claude's plugin.
+    /// the person's is edited. claude's and agy's plugins.
     ///
-    /// The directory is `path` inside `$<dir_env>` when set, else `dir`.
+    /// The directory is `path` inside `$<dir_env>` when set, else `dir`. A
+    /// vendor whose config dir no variable moves has no `dir_env`.
+    ///
+    /// The file in `files` named `plugin.json` is the manifest; see
+    /// [`Wire::manifest`].
     Plugin {
-        dir_env: &'static str,
+        dir_env: Option<&'static str>,
         dir: &'static str,
         path: &'static str,
         files: &'static [(&'static str, &'static str)],

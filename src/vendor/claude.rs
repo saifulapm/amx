@@ -182,7 +182,7 @@ pub const HOOKS: Hooks = Hooks {
     // person's settings are never written (2.1.270). An installed plugin
     // named amx takes precedence over it; doctor reads the settings for one.
     wire: Wire::Plugin {
-        dir_env: "CLAUDE_CONFIG_DIR",
+        dir_env: Some("CLAUDE_CONFIG_DIR"),
         dir: ".claude/skills/amx",
         path: "skills/amx",
         files: &[

@@ -66,7 +66,7 @@ pub fn claude_env<'a>(
     move |name| {
         let read = matches!(
             crate::vendor::claude::HOOKS.wire,
-            Wire::Plugin { dir_env, .. } if dir_env == name
+            Wire::Plugin { dir_env, .. } if dir_env == Some(name)
         );
         match table.get(name).filter(|_| read) {
             Some(value) => Some(value.into()),
@@ -110,7 +110,7 @@ pub fn wire_path(wire: &Wire, home: &Path, env: Env) -> PathBuf {
         } => vendor_dir(env(dir_env), dir, home).join(path),
         Wire::Plugin {
             dir_env, dir, path, ..
-        } => match env(dir_env).filter(|value| !value.is_empty()) {
+        } => match dir_env.and_then(env).filter(|value| !value.is_empty()) {
             Some(set) => vendor_dir(Some(set), dir, home).join(path),
             None => home.join(dir),
         },
@@ -256,7 +256,7 @@ pub fn would_keep_a_copy(wire: &Wire, home: &Path, env: Env) -> bool {
         Wire::File { body, .. } | Wire::Placed { body, .. } => std::fs::read_to_string(&path)
             .is_ok_and(|text| text != body && !is_amx_file(&text, body)),
         Wire::Plugin { files, .. } => {
-            !is_amx_plugin(&path)
+            !is_amx_plugin(&path, files)
                 && files.iter().any(|(name, body)| {
                     std::fs::read_to_string(path.join(name)).is_ok_and(|text| text != *body)
                 })
@@ -267,16 +267,25 @@ pub fn would_keep_a_copy(wire: &Wire, home: &Path, env: Env) -> bool {
     }
 }
 
-/// The manifest whose `name` marks a plugin directory as amx's.
+/// claude's plugin manifest, whose `name` marks a plugin directory as amx's.
 ///
 /// Ownership is decided for the whole directory here, because amx's
 /// `SKILL.md` and someone else's can start with the same lines.
 pub const MANIFEST: &str = ".claude-plugin/plugin.json";
 
+/// The manifest among a plugin's `files`: the one whose file name is
+/// `plugin.json`. claude reads it at [`MANIFEST`], agy at the root.
+fn manifest<'a>(files: &[(&'a str, &str)]) -> Option<&'a str> {
+    files
+        .iter()
+        .map(|(name, _)| *name)
+        .find(|name| Path::new(name).file_name() == Some("plugin.json".as_ref()))
+}
+
 /// Whether `dir` holds a manifest naming amx. A missing, unparsable or
 /// foreign manifest means the directory is not amx's.
-fn is_amx_plugin(dir: &Path) -> bool {
-    let Ok(text) = std::fs::read_to_string(dir.join(MANIFEST)) else {
+fn is_amx_plugin(dir: &Path, files: &[(&str, &str)]) -> bool {
+    let Some(Ok(text)) = manifest(files).map(|name| std::fs::read_to_string(dir.join(name))) else {
         return false;
     };
     serde_json::from_str::<Value>(&text).is_ok_and(|manifest| manifest["name"] == "amx")
@@ -289,7 +298,7 @@ fn is_amx_plugin(dir: &Path) -> bool {
 /// first. The manifest is written last, so an interrupted run leaves a
 /// directory the next run still treats as not amx's.
 pub fn install_plugin(dir: &Path, files: &[(&str, &str)], now: u64) -> Result<Report> {
-    let ours = is_amx_plugin(dir);
+    let ours = is_amx_plugin(dir, files);
     let mut report = Report {
         path: dir.to_path_buf(),
         backup: None,
@@ -319,7 +328,9 @@ pub fn install_plugin(dir: &Path, files: &[(&str, &str)], now: u64) -> Result<Re
 fn manifest_last<'a>(
     files: &'a [(&'a str, &'a str)],
 ) -> impl Iterator<Item = &'a (&'a str, &'a str)> {
-    let (manifest, rest): (Vec<_>, Vec<_>) = files.iter().partition(|(name, _)| *name == MANIFEST);
+    let marker = manifest(files);
+    let (manifest, rest): (Vec<_>, Vec<_>) =
+        files.iter().partition(|(name, _)| Some(*name) == marker);
     rest.into_iter().chain(manifest)
 }
 
@@ -332,7 +343,7 @@ pub fn uninstall_plugin(dir: &Path, files: &[(&str, &str)]) -> Result<Report> {
         backup: None,
         changed: false,
     };
-    if !is_amx_plugin(dir) {
+    if !is_amx_plugin(dir, files) {
         return Ok(report);
     }
     // A copy goes only once the manifest has: until then a rerun removes
@@ -1605,6 +1616,24 @@ mod tests {
 
         assert_eq!(std::fs::read_to_string(&skill).unwrap(), "their skill\n");
         assert_eq!(backups_of(&skill), Vec::<String>::new(), "no copy is left");
+    }
+
+    #[test]
+    fn a_plugin_marked_by_a_manifest_at_its_root_is_amxs_to_remove() {
+        // agy reads a plugin's `plugin.json` at the directory's root, where
+        // claude reads `.claude-plugin/plugin.json`.
+        let dir = TempDir::new().unwrap();
+        let files = [
+            ("hooks.json", "{}\n"),
+            ("plugin.json", "{\"name\": \"amx\"}\n"),
+        ];
+        install_plugin(dir.path(), &files, 7).unwrap();
+
+        let report = uninstall_plugin(dir.path(), &files).unwrap();
+
+        assert!(report.changed, "the plugin is amx's");
+        assert!(!dir.path().join("hooks.json").exists());
+        assert!(!dir.path().join("plugin.json").exists());
     }
 
     #[test]
