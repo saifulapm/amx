@@ -1,0 +1,11 @@
+# A command agy asks leave to run. No hook fires while the box is open, so
+# the pane is the only word on it.
+trust
+screen idle
+hook SessionStart {}
+hook PreInvocation {}
+screen working
+sleep 50
+hook PreToolUse {"toolCall":{"id":"call-1","name":"run_command","args":{"CommandLine":"rm -rf build"}}}
+screen permission
+sleep 600000

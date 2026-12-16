@@ -55,6 +55,7 @@ fn mock_claude_leaves_no_steps_file_while_it_runs() {
 fn no_stand_in_sets_an_exit_trap() {
     let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     for script in [
+        "mock_agy/agy",
         "mock_claude/mock-claude",
         "mock_codex/codex",
         "mock_opencode/opencode",

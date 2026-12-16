@@ -1005,7 +1005,13 @@ mod tests {
 
     /// Each screen a stand-in draws on its own, not because a scenario said
     /// so: the stand-in, the screen, and the test that reads the pane for it.
-    const OWN_SCREENS: [(&str, &str, &str, &str); 2] = [
+    const OWN_SCREENS: [(&str, &str, &str, &str); 3] = [
+        (
+            "tests/mock_agy/agy",
+            "trust",
+            "tests/e2e_agy.rs",
+            "an_agy_without_the_trust_key_waits_on_its_trust_screen",
+        ),
         (
             "tests/mock_codex/codex",
             "skills",

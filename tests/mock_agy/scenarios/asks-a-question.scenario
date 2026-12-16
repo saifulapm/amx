@@ -1,0 +1,11 @@
+# A turn that calls ask_question: a PreToolUse naming the tool and its
+# questions, then the menu on the pane, waiting.
+trust
+screen idle
+hook SessionStart {}
+hook PreInvocation {}
+screen working
+sleep 50
+hook PreToolUse {"toolCall":{"id":"call-1","name":"ask_question","args":{"questions":[{"question":"Tea or coffee?","options":["Tea","Coffee"],"is_multi_select":false}]}}}
+screen question
+sleep 600000

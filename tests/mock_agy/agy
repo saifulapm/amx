@@ -1,0 +1,282 @@
+#!/bin/sh
+# Stand-in for agy 1.5.29: replays a scenario of steps in a pane.
+#
+# It is named `agy` and found on the PATH because amx keys its vendor table
+# by the program an agent command runs. It is a shell script so that it shares
+# no code with amx.
+#
+# What it models:
+#
+#   listing   `agy models` prints one `id<TAB>name` row per model on stdout
+#             and exits. amx asks before there is a pane or a scenario.
+#   argv      `agy [options]`. A valued option takes the next word or its
+#             value joined by `=`. A word that is no option is refused, as
+#             agy refuses a positional prompt; the first prompt comes with
+#             `-i` or `--prompt-interactive`.
+#   session   agy mints its conversation id at launch, and first says it in
+#             the first turn's SessionStart. `--conversation <id>` continues
+#             the conversation kept under that id, and refuses an id with
+#             none. A resumed conversation fires no SessionStart.
+#   trust     a folder is trusted when a `--settings` object lists its exact
+#             path under `trustedWorkspaces`. The `trust` step stops on the
+#             trust screen otherwise.
+#   screens   the captures in tests/agy/screens, painted in one write at the
+#             widest captured width that fits the pane, bottom rows kept.
+#
+# The argv, the session outcome and the prompt are printed before the first
+# repaint, where `capture-pane -S -` reads them back.
+#
+# Steps, one per line. Blank lines and `#` comments are ignored.
+#
+#   trust               paint the trust screen and stay there unless the
+#                       folder is trusted for the run.
+#   screen <name>       repaint with tests/agy/screens/<name>-<width>.txt.
+#   sleep <ms>          wait. A long trailing sleep keeps the agent alive.
+#   hook <Event> <json> run `amx _hook` with the payload on stdin, as agy runs
+#                       a plugin's handler. Added unless the json names them:
+#                       hookEventName, conversationId, rootConversationId,
+#                       transcriptPath and cwd. A PreInvocation with no
+#                       `invocationNum` gets 0 and this turn's prompt as
+#                       `lastUserInput`. agy denies a tool when a PreToolUse
+#                       handler prints `{}`, so any output from the hook ends
+#                       the stand-in with an error.
+#   transcript <json>   append a line to the transcript the payloads name.
+#   await line          block until a line is typed at the pane (a bracketed
+#                       paste and Enter, as amx sends). It is the next prompt.
+#   await esc           block until Escape reaches the pane.
+#
+# Environment:
+#   MOCK_AGY_SCENARIO   the scenario to replay (required except for listing)
+
+set -u
+
+if [ "${1:-}" = models ]; then
+	printf 'Fetching available models...\n' >&2
+	printf 'gemini-4-neon-high\tGemini 4 Neon (High)\n'
+	printf 'gemini-4-neon-low\tGemini 4 Neon (Low)\n'
+	exit 0
+fi
+
+scenario=${MOCK_AGY_SCENARIO:-}
+if [ -z "$scenario" ]; then
+	echo "mock agy: \$MOCK_AGY_SCENARIO names the scenario to replay" >&2
+	exit 64
+fi
+if [ ! -r "$scenario" ]; then
+	echo "mock agy: cannot read the scenario $scenario" >&2
+	exit 66
+fi
+
+here=$(dirname "$0")
+screens=$here/../agy/screens
+brain=$HOME/.gemini/antigravity-cli/brain
+
+printf 'argv: %s\n' "$*"
+
+origin=
+prompt=
+settings=
+value_of=
+for arg do
+	if [ -n "$value_of" ]; then
+		case $value_of in
+		conversation) origin=$arg ;;
+		prompt) prompt=$arg ;;
+		settings) settings=$arg ;;
+		esac
+		value_of=
+		continue
+	fi
+	case $arg in
+	--conversation=*) origin=${arg#*=} ;;
+	--prompt-interactive=*) prompt=${arg#*=} ;;
+	--settings=*) settings=${arg#*=} ;;
+	--model=* | --effort=* | --mode=*) ;;
+	--conversation) value_of=conversation ;;
+	-i | --prompt-interactive) value_of=prompt ;;
+	--settings) value_of=settings ;;
+	--model | --effort | --mode) value_of=other ;;
+	--dangerously-skip-permissions) ;;
+	*)
+		echo "error: unknown argument '$arg'" >&2
+		exit 2
+		;;
+	esac
+done
+
+mint() {
+	cat /proc/sys/kernel/random/uuid 2>/dev/null || printf '%s-%s' "$$" "$(date +%s%N)"
+}
+
+if [ -n "$origin" ]; then
+	if [ ! -d "$brain/$origin" ]; then
+		echo "Conversation $origin not found." >&2
+		exit 1
+	fi
+	conversation=$origin
+	fresh=no
+	printf 'session: resumed %s\n' "$conversation"
+else
+	conversation=$(mint)
+	fresh=yes
+	printf 'session: started %s\n' "$conversation"
+fi
+printf 'prompt: %s\n' "$prompt"
+transcript=$brain/$conversation/.system_generated/logs/transcript_full.jsonl
+
+# Ask for bracketed paste and turn off echo.
+if [ -t 1 ]; then
+	printf '\033[?2004h'
+	stty -echo </dev/tty 2>/dev/null
+fi
+
+# ── The screens ──────────────────────────────────────────────────────────────
+# Captured off agy 1.5.29 at 100, 54 and 30 columns. The widest capture that
+# fits is painted with runs of blank rows squeezed, and only its bottom rows
+# kept, which are the rows the rules read.
+size=$( (stty size </dev/tty) 2>/dev/null)
+rows=${size% *}
+width=${size#* }
+case $rows in '' | *[!0-9]*) rows=24 ;; esac
+case $width in '' | *[!0-9]*) width=80 ;; esac
+
+CLEAR=$(printf '\033[H\033[2J')
+
+draw() {
+	file=
+	for w in 30 54 100; do
+		[ -f "$screens/$1-$w.txt" ] || continue
+		if [ -z "$file" ] || [ "$w" -le "$width" ]; then
+			file=$screens/$1-$w.txt
+		fi
+	done
+	if [ -z "$file" ]; then
+		echo "mock agy: $scenario: no screen called \`$1\`" >&2
+		exit 65
+	fi
+	# One write: a screen that reaches the pane in two pieces is one agy
+	# never draws.
+	screen=$(sed 's/[[:space:]]*$//' "$file" | cat -s | tail -n "$((rows - 1))")
+	cat <<EOF
+$CLEAR$screen
+EOF
+}
+
+nap() {
+	[ "$1" -gt 0 ] || return 0
+	sleep "$(($1 / 1000)).$(printf '%03d' "$(($1 % 1000))")"
+}
+
+# Escape a string for use inside a JSON string.
+quoted() {
+	printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
+}
+
+# agy trusts the exact paths a `--settings` object lists, not their
+# subfolders and not a relative one.
+trusted() {
+	case $settings in
+	*'"trustedWorkspaces"'*"\"$(quoted "$PWD")\""*) return 0 ;;
+	esac
+	return 1
+}
+
+# Run one handler as agy runs a plugin's: the hooks.json command through a
+# shell, the payload on stdin, in agy's own environment.
+deliver() {
+	event=${1%% *}
+	json=${1#"$event"}
+	json=${json# }
+	[ -n "$json" ] || json='{}'
+
+	fields="\"hookEventName\":\"$event\""
+	has() { case "$json" in *"\"$1\""*) return 0 ;; esac; return 1; }
+	has conversationId || fields="$fields,\"conversationId\":\"$conversation\""
+	has rootConversationId || fields="$fields,\"rootConversationId\":\"$conversation\""
+	has transcriptPath || fields="$fields,\"transcriptPath\":\"$(quoted "$transcript")\""
+	has cwd || fields="$fields,\"cwd\":\"$(quoted "$PWD")\""
+	if [ "$event" = PreInvocation ] && ! has invocationNum; then
+		fields="$fields,\"invocationNum\":0,\"lastUserInput\":\"$(quoted "$prompt")\""
+	fi
+
+	interior=$(printf '%s' "$json" |
+		sed -e 's/^[[:space:]]*{[[:space:]]*//' -e 's/[[:space:]]*}[[:space:]]*$//')
+	[ -z "$interior" ] || fields="$fields,$interior"
+
+	printed=$(printf '%s' "{$fields}" | sh -c 'amx _hook')
+	if [ -n "$printed" ]; then
+		echo "mock agy: amx _hook printed on stdout, which agy reads as an answer: $printed" >&2
+		exit 70
+	fi
+}
+
+transcribe() {
+	mkdir -p "$(dirname "$transcript")"
+	printf '%s\n' "$1" >>"$transcript"
+}
+
+# Read what is typed at the pane. A message from amx is a bracketed paste and
+# Enter; the paste markers are stripped and the rest is the prompt.
+await() {
+	esc=$(printf '\033')
+	old=$(stty -g </dev/tty)
+	stty -icanon min 1 time 0 </dev/tty
+	case $1 in
+	line)
+		typed=
+		while :; do
+			key=$(dd bs=1 count=1 </dev/tty 2>/dev/null) || exit 0
+			# `$( )` drops a newline, so Enter reads as nothing.
+			[ -n "$key" ] || break
+			typed=$typed$key
+		done
+		typed=$(printf '%s' "$typed" | sed -e "s/${esc}\[200~//g" -e "s/${esc}\[201~//g" -e 's/\r$//')
+		prompt=$typed
+		printf 'typed: %s\n' "$typed"
+		;;
+	esc)
+		while :; do
+			key=$(dd bs=1 count=1 </dev/tty 2>/dev/null) || exit 0
+			[ "$key" = "$esc" ] && break
+		done
+		;;
+	*)
+		echo "mock agy: $scenario: nothing to await called \`$1\`" >&2
+		exit 65
+		;;
+	esac
+	stty "$old" </dev/tty
+}
+
+while IFS= read -r line || [ -n "$line" ]; do
+	case "$line" in
+	'' | '#'*) continue ;;
+	esac
+	verb=${line%% *}
+	rest=${line#"$verb"}
+	rest=${rest# }
+
+	case "$verb" in
+	trust)
+		if ! trusted; then
+			draw trust
+			exec sleep 600
+		fi
+		;;
+	screen) draw "$rest" ;;
+	sleep) nap "$rest" ;;
+	hook)
+		# agy says SessionStart only at a new conversation's first prompt.
+		case $rest in SessionStart*) [ "$fresh" = yes ] || continue ;; esac
+		deliver "$rest"
+		;;
+	transcript) transcribe "$rest" ;;
+	await) await "$rest" ;;
+	*)
+		echo "mock agy: $scenario: no step called \`$verb\`" >&2
+		exit 65
+		;;
+	esac
+done <"$scenario"
+
+exit 0

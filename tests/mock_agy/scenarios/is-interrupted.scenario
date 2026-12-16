@@ -1,0 +1,10 @@
+# Esc mid-turn: agy stops the turn and fires no hook, so no Stop arrives.
+trust
+screen idle
+hook SessionStart {}
+hook PreInvocation {}
+screen working
+hook PreToolUse {"toolCall":{"id":"call-1","name":"run_command","args":{"CommandLine":"cargo test"}}}
+await esc
+screen interrupted
+sleep 600000
