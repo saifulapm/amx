@@ -235,6 +235,14 @@ fn an_agy_asking_leave_to_run_a_command_is_waiting_by_its_pane() {
     let agent = until_read(&amx, id, "waiting");
     assert_eq!(agent["evidence"], "screen", "agy fires no hook: {agent}");
     assert_eq!(agent["rule"], "permission_prompt", "{agent}");
+    // The rows a `y` or `n` is turned into, since agy's menus take numbers.
+    let agent = amx.until("the box's rows on the record", || {
+        let agent = status(&amx, id);
+        (agent["options"].as_array().map(Vec::len) == Some(4)).then_some(agent)
+    });
+    assert_eq!(agent["question"], "Run this command?", "{agent}");
+    assert_eq!(agent["options"][0], "Yes, run command", "{agent}");
+    assert_eq!(agent["options"][3], "No, cancel", "{agent}");
 }
 
 #[test]

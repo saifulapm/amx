@@ -694,14 +694,14 @@ fn labelled<'a>(row: &'a str, mark: &str) -> (usize, &'a str) {
     (at, words.trim_end())
 }
 
-/// One numbered choice as drawn: `❯ 1. Yes` under the cursor, `  2. No`
-/// otherwise.
+/// One numbered choice as drawn: `❯ 1. Yes` under the cursor (`> 1. Yes` on
+/// agy), `  2. No` otherwise.
 ///
 /// A wrapped label is read to the end of its own row only. The rows under it
 /// are where menus put descriptions, at the same indent.
 fn option_on(row: &str) -> Option<(usize, &str)> {
     let row = row.trim_start();
-    let row = row.strip_prefix('❯').map_or(row, str::trim_start);
+    let row = row.strip_prefix(['❯', '>']).map_or(row, str::trim_start);
     let (number, label) = row.split_once(". ")?;
     let number = number.parse().ok()?;
     let label = label.trim();
@@ -5113,6 +5113,27 @@ Enter to select · ↑/↓ to navigate · Esc to cancel
                     "{screen} at {width} columns"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn rules_agy_reads_what_its_permission_box_asks_and_its_rows() {
+        // agy fires no hook while the box is open, so its rows come off the
+        // pane, and `y` and `n` are sent as the numbers of the rows that say
+        // them. agy draws its cursor as `>` before the first number.
+        for (width, screen) in agy_widths!("permission") {
+            let asked = agy()
+                .asking(screen)
+                .unwrap_or_else(|| panic!("the box asks something at {width}"));
+            assert_eq!(asked.text, "Run this command?", "at {width}");
+            let first: Vec<&str> = asked
+                .options
+                .iter()
+                .map(|label| label.split([' ', ',']).next().unwrap_or_default())
+                .collect();
+            assert_eq!(first, ["Yes", "Yes", "Yes", "No"], "at {width}: {asked:?}");
+            assert_eq!(asked.options[0], "Yes, run command", "at {width}");
+            assert_eq!(asked.options[3], "No, cancel", "at {width}");
         }
     }
 
