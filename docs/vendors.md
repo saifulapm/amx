@@ -859,10 +859,17 @@ holds them JSON-encoded, and amx reads both. Entries are `USER_INPUT`, with
 the prompt inside a `<USER_REQUEST>` tag, `PLANNER_RESPONSE`, and `GENERIC`
 for a tool's result.
 
+**Backgrounded commands.** agy moves a command still running after a few
+seconds to the background and may end its turn on it, with a reply such as
+"waiting for it to finish". amx reads that Stop as the turn's end, so the
+record is idle and `result` hands back that reply; when the command ends,
+agy opens a new turn with the same input, and amx follows it to the real
+answer. Seen with `sleep 60` on 2026-12-16.
+
 **Not measured.** Images: amx gives agy none. A `/resume` inside a pane to
 another conversation, whose events would name a session the record does not
-hold. A subagent still running when its parent's turn ends, whose Stop then
-says `fullyIdle: false`: amx reads that turn as over.
+hold. Whether a Stop with a background command or a subagent still running
+says `fullyIdle: false`, which would let amx keep the turn open.
 
 ## What the dogfood saw
 
