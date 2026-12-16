@@ -5138,6 +5138,30 @@ Enter to select · ↑/↓ to navigate · Esc to cancel
     }
 
     #[test]
+    fn rules_agy_reads_its_trust_screen_as_two_rows_a_key_can_walk() {
+        // The rows carry no numbers, only agy's `>` before the one under the
+        // cursor, and agy's menus wrap. Without them read, the only answers
+        // amx took were walks, and `down enter` and `up enter` both land on
+        // `No, exit`, which ends agy. Read off the mark and numbered here,
+        // `y` walks to the row that says yes.
+        for (width, screen) in agy_widths!("trust") {
+            let asked = agy()
+                .asking(&as_read(screen))
+                .unwrap_or_else(|| panic!("the screen asks something at {width}"));
+            assert_eq!(
+                asked.text, "Do you trust the contents of this project?",
+                "at {width}"
+            );
+            assert_eq!(
+                asked.options,
+                ["Yes, I trust this folder", "No, exit"],
+                "at {width}"
+            );
+            assert!(asked.walked, "at {width}");
+        }
+    }
+
+    #[test]
     fn rules_agy_claims_nothing_on_a_shell_or_another_vendors_pane_mid_turn() {
         let agy = agy();
         for (what, screen) in [

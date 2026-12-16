@@ -16,7 +16,11 @@
 
 # The folder-trust gate, drawn before the composer exists, for a folder agy
 # has not trusted. Its hint row is the one dialog hint that says `enter
-# Confirm`. The question fits on one row at 30 columns. A setup gate.
+# Confirm`. The question fits on one row at 30 columns. A setup gate. Its two
+# rows carry no numbers, only `>` before the one under the cursor, and the menu
+# wraps: Up from the top lands on `No, exit`, which ends agy. So the rows are
+# read off the mark and numbered by amx, and an answer walks from the row the
+# cursor is on.
 [[rule]]
 name = "folder_trust"
 state = "waiting"
@@ -25,6 +29,8 @@ setup = true
 all = ["do you trust the contents"]
 any = ["enter confirm"]
 within = 12
+asks = { sentence = "do you trust the contents" }
+marks = ">"
 
 # The permission box, drawn in place of the composer when a command needs
 # approval (raised with `--mode accept-edits`). Four numbered choices, the last
