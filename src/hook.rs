@@ -4403,6 +4403,102 @@ mod tests {
     }
 
     #[test]
+    fn hook_an_agy_subagents_turn_leaves_the_agents_turn_and_transcript_alone() {
+        // agy 1.5.29 runs a subagent as a conversation of its own, whose
+        // events name it as `conversationId` and the agent's as
+        // `rootConversationId`, with its own transcript and its own Stop.
+        let root = TempDir::new().unwrap();
+        let dir = TempDir::new().unwrap();
+        let own = dir.path().join("own.jsonl");
+        let childs = dir.path().join("child.jsonl");
+        std::fs::write(
+            &own,
+            "{\"type\":\"PLANNER_RESPONSE\",\"content\":\"The agent's answer.\"}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            &childs,
+            "{\"type\":\"PLANNER_RESPONSE\",\"content\":\"The subagent's answer.\"}\n",
+        )
+        .unwrap();
+        let agent = Agent::create(
+            root.path(),
+            &Meta {
+                agent: Some("agy".to_string()),
+                ..meta()
+            },
+        )
+        .unwrap();
+        let parent = "8b35cb69-66c6-41ad-87c4-ffee54314f6f";
+        let child = "42d189fd-fde6-47c3-aa9e-49fa67319a14";
+        let send = |event: &str, conversation: &str, transcript: &Path, more: Value| {
+            let mut payload = json!({
+                "conversationId": conversation,
+                "rootConversationId": parent,
+                "cwd": "/srv/app",
+                "hookEventName": event,
+                "lastUserInput": "ask a helper",
+                "transcriptPath": transcript,
+            });
+            for (key, value) in more.as_object().unwrap() {
+                payload[key] = value.clone();
+            }
+            run(
+                Some(agent.id()),
+                None,
+                root.path(),
+                &mut payload.to_string().as_bytes(),
+                &mut Vec::new(),
+                &Config::default(),
+                None,
+            );
+        };
+
+        send("SessionStart", parent, &own, json!({}));
+        send("PreInvocation", parent, &own, json!({ "invocationNum": 0 }));
+        send("SessionStart", child, &childs, json!({}));
+        send(
+            "PreInvocation",
+            child,
+            &childs,
+            json!({ "invocationNum": 0 }),
+        );
+        send(
+            "PreToolUse",
+            child,
+            &childs,
+            json!({ "toolCall": { "name": "run_command", "id": "c1", "args": { "CommandLine": "ls" } } }),
+        );
+        send(
+            "Stop",
+            child,
+            &childs,
+            json!({ "terminationReason": "NO_TOOL_CALL", "fullyIdle": true }),
+        );
+
+        let state = agent.state().unwrap();
+        assert_eq!(
+            (state.state, state.result.as_deref()),
+            (Phase::Working, None)
+        );
+        let meta = agent.meta().unwrap();
+        assert_eq!(meta.session.as_deref(), Some(parent));
+        assert_eq!(meta.transcript.as_deref(), Some(own.as_path()));
+
+        send(
+            "Stop",
+            parent,
+            &own,
+            json!({ "terminationReason": "NO_TOOL_CALL", "fullyIdle": true }),
+        );
+        let state = agent.state().unwrap();
+        assert_eq!(
+            (state.state, state.result.as_deref()),
+            (Phase::Idle, Some("The agent's answer."))
+        );
+    }
+
+    #[test]
     fn hook_an_opencode_menu_is_its_question_tool_and_a_cut_turn_has_no_answer() {
         let mut meta = Meta {
             agent: Some("opencode --standalone".to_string()),
