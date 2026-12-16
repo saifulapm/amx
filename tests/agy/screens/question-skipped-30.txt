@@ -1,0 +1,40 @@
+
+      ▄▀▀▄
+     ▀▀▀▀▀▀
+    ▀▀▀▀▀▀▀▀
+   ▄▀▀    ▀▀▄
+  ▄▀▀      ▀▀▄
+
+  Antigravity CLI 1.5.29
+  person@example.com (Google
+  Gemini 4 Neon (High)        
+  /srv/app
+
+───────────────────────────   
+> Use your ask_question tool  
+  to ask me one question: tea 
+  or coffee? Offer those two
+  options. Do nothing else.
+
+▸ Thought for 4s, 175 tokens  
+  Request dictates using a... 
+
+? Tea or coffee?              
+(skipped)
+
+  Understood—you skipped      
+  the question. Let me know   
+  i                           
+⣽  Generating...              
+└ Tip: When rejecting an edit,
+──────────────────────────────
+> Auto mode: edits & safe ... 
+──────────────────────────────
+esc to cancel
+
+
+
+
+
+
+

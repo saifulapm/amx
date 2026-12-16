@@ -1,0 +1,40 @@
+
+      ▄▀▀▄
+     ▀▀▀▀▀▀
+    ▀▀▀▀▀▀▀▀
+   ▄▀▀    ▀▀▄
+  ▄▀▀      ▀▀▄
+
+  Antigravity CLI 1.5.29
+  person@example.com (Google AI Pro)
+  Gemini 4 Neon (High)                                
+  /srv/app
+
+───────────────────────────────────────────────────   
+> Write a 500-word essay about the history of screen. 
+  Do not use any tools.                               
+⡿  Target length requires precise structuring ac... 1s
+└ Tip: Use /diff to view uncommitted changes in your w
+▸ Also add a title. (alt+m to send immediately)       
+──────────────────────────────────────────────────────
+>                                                     
+──────────────────────────────────────────────────────
+  Press up to edit queued messages
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

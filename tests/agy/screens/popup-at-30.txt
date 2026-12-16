@@ -1,0 +1,40 @@
+
+      ▄▀▀▄
+     ▀▀▀▀▀▀
+    ▀▀▀▀▀▀▀▀
+   ▄▀▀    ▀▀▄
+  ▄▀▀      ▀▀▄
+
+  Antigravity CLI 1.5.29
+  person@example.com (Google
+  Gemini 4 Neon (High)        
+  /srv/app
+
+──────────────────────────────
+> @                           
+──────────────────────────────
+> conversation:               
+  .agents/                    
+  .agents/plugins/
+  .agents/plugins/log/
+  .agents/plugins/log/hooks.js
+   ↓ 1 more
+
+
+  ↑/↓ Navigate · enter Select
+   auto · Gemini 4 Neon · high
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

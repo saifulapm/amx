@@ -4992,4 +4992,147 @@ Enter to select · ↑/↓ to navigate · Esc to cancel
             );
         }
     }
+
+    // agy 1.5.29 with `capture-pane -p -J` at the width in each name and forty
+    // rows; assets/screen-rules-agy.toml says how each screen was raised.
+
+    fn agy() -> Ruleset {
+        Ruleset::parse(include_str!("../assets/screen-rules-agy.toml"))
+            .expect("agy's screens parse")
+    }
+
+    macro_rules! agy_widths {
+        ($name:literal) => {
+            [
+                (
+                    100,
+                    include_str!(concat!("../tests/agy/screens/", $name, "-100.txt")),
+                ),
+                (
+                    54,
+                    include_str!(concat!("../tests/agy/screens/", $name, "-54.txt")),
+                ),
+                (
+                    30,
+                    include_str!(concat!("../tests/agy/screens/", $name, "-30.txt")),
+                ),
+            ]
+        };
+    }
+
+    #[test]
+    fn rules_agy_is_the_document_an_agy_pane_is_read_by() {
+        let read = of("agy --mode auto --prompt-interactive=fix the login bug");
+        assert!(std::ptr::eq(read, of("/usr/local/bin/agy")));
+        assert_eq!(named(read), named(&agy()));
+        assert!(!std::ptr::eq(read, of("claude")));
+    }
+
+    #[test]
+    fn rules_agy_gates_a_run_on_the_folder_it_has_not_trusted() {
+        assert_eq!(gates(&agy()), ["folder_trust"]);
+    }
+
+    #[test]
+    fn rules_agy_names_every_screen_at_every_width() {
+        let agy = agy();
+        for (screen, captures, rule, means) in [
+            (
+                "the trust gate",
+                agy_widths!("trust"),
+                "folder_trust",
+                Phase::Waiting,
+            ),
+            ("idle", agy_widths!("idle"), "prompt", Phase::Idle),
+            (
+                "idle under a notice",
+                agy_widths!("idle-notice"),
+                "prompt",
+                Phase::Idle,
+            ),
+            (
+                "a turn running",
+                agy_widths!("working"),
+                "working",
+                Phase::Working,
+            ),
+            (
+                "a message queued behind the turn",
+                agy_widths!("queued"),
+                "working",
+                Phase::Working,
+            ),
+            (
+                "a turn Esc ended",
+                agy_widths!("interrupted"),
+                "prompt",
+                Phase::Idle,
+            ),
+            (
+                "a command waiting for permission",
+                agy_widths!("permission"),
+                "permission_prompt",
+                Phase::Waiting,
+            ),
+            (
+                "the box Esc closed, ending the turn",
+                agy_widths!("permission-refused"),
+                "prompt",
+                Phase::Idle,
+            ),
+            (
+                "the question tool's menu",
+                agy_widths!("question"),
+                "ask_menu",
+                Phase::Waiting,
+            ),
+            (
+                "the menu Esc skipped, with the turn going on",
+                agy_widths!("question-skipped"),
+                "working",
+                Phase::Working,
+            ),
+            (
+                "the command popup",
+                agy_widths!("popup-slash"),
+                "popup",
+                Phase::Idle,
+            ),
+            (
+                "bash mode",
+                agy_widths!("bash-mode"),
+                "bash_mode",
+                Phase::Idle,
+            ),
+        ] {
+            for (width, capture) in captures {
+                let claimed = claim(&agy, &as_read(capture), Phase::Working);
+                assert_eq!(
+                    (claimed.rule_name(), claimed.phase()),
+                    (Some(rule), Some(means)),
+                    "{screen} at {width} columns"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn rules_agy_claims_nothing_on_a_shell_or_another_vendors_pane_mid_turn() {
+        let agy = agy();
+        for (what, screen) in [
+            ("a shell", A_SHELL),
+            ("claude mid-turn", WORKING_SCREEN),
+            ("pi at its prompt", A_PI_IDLE),
+            (
+                "codex mid-turn",
+                include_str!("../tests/codex/screens/working-100.txt"),
+            ),
+        ] {
+            assert_eq!(
+                claim(&agy, &as_read(screen), Phase::Working),
+                Claim::Unclaimed,
+                "{what}"
+            );
+        }
+    }
 }

@@ -1,0 +1,40 @@
+
+      ▄▀▀▄
+     ▀▀▀▀▀▀             
+    ▀▀▀▀▀▀▀▀                 
+   ▄▀▀    ▀▀▄         
+  ▄▀▀      ▀▀▄                
+
+  Antigravity CLI 1.5.29   
+  person@example.com (Google
+  Gemini 4 Neon (High)        
+  /srv/app
+
+───────────────────────────  
+> Run this exact shell        
+  command: curl -sI
+  https://example.com
+
+● Ran (curl -...) (ctrl+o to
+expand)                       
+
+  ⎿  Interrupted · What should
+──────────────────────────────
+> Accept-edits mode: file ... 
+──────────────────────────────
+? for shortcuts  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

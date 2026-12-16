@@ -1,0 +1,40 @@
+
+      ▄▀▀▄
+     ▀▀▀▀▀▀
+    ▀▀▀▀▀▀▀▀
+   ▄▀▀    ▀▀▄
+  ▄▀▀      ▀▀▄
+
+  Antigravity CLI 1.5.29
+  person@example.com (Google
+  Gemini 4 Neon (High)        
+  /srv/app
+
+──────────────────────────────
+> /                           
+──────────────────────────────
+> /add-dir		  A...
+  /agents		  L...
+  /artifact		  V...
+  /btw                    A...
+  /changelog		  S...
+   ↓ 79 more
+
+  ↑/↓ Navigate · enter Select
+esc to cancel
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

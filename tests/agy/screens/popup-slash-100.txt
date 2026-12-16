@@ -1,0 +1,40 @@
+
+      ▄▀▀▄        Antigravity CLI 1.5.29
+     ▀▀▀▀▀▀       person@example.com (Google AI Pro)
+    ▀▀▀▀▀▀▀▀      Gemini 4 Neon (High)                                          
+   ▄▀▀    ▀▀▄     /srv/app
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+> /                                                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+> /add-dir		  Add a directory to the workspace                                          
+  /agents		  List available custom agents
+  /artifact		  View and review artifacts
+  /btw                    Ask a side question without interrupting the current task
+  /changelog		  Show release notes and changes
+   ↓ 79 more
+
+  ↑/↓ Navigate · enter Select · tab Complete
+esc to cancel                                                            auto · Gemini 4 Neon · high
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

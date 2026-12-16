@@ -1,0 +1,40 @@
+
+      ▄▀▀▄
+     ▀▀▀▀▀▀
+    ▀▀▀▀▀▀▀▀
+   ▄▀▀    ▀▀▄
+  ▄▀▀      ▀▀▄
+
+  Antigravity CLI 1.5.29
+  person@example.com (Google AI Pro)
+  Gemini 4 Neon (High)                                
+  /srv/app
+
+───────────────────────────────────────────────────   
+> Write a 500-word essay about the history of tmux.   
+  Do not use any tools.                               
+
+▸ Thought for 5s, 174 tokens                          
+  Targeting an essay length around five hundred wo... 
+
+  ⎿  Interrupted · What should Antigravity CLI do inst
+──────────────────────────────────────────────────────
+> Auto mode: edits & safe commands auto-approved (...
+──────────────────────────────────────────────────────
+? for shortcuts            auto · Gemini 4 Neon · high
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

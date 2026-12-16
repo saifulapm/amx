@@ -1,0 +1,40 @@
+
+      ▄▀▀▄
+     ▀▀▀▀▀▀
+    ▀▀▀▀▀▀▀▀
+   ▄▀▀    ▀▀▄
+  ▄▀▀      ▀▀▄
+
+  Antigravity CLI 1.5.29
+  person@example.com (Google
+  Gemini 4 Neon (High)        
+  /srv/app
+
+
+ ┃ Auto is now the default    
+ ┃ agent mode                 
+ ┃ Press Shift+Tab to switch
+ ┃ agent modes, or change
+ ┃ Agent Mode in /config.
+ ┃ esc to dismiss
+──────────────────────────────
+> Auto mode: edits & safe ...
+──────────────────────────────
+? for shortcuts
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

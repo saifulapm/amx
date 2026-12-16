@@ -1,0 +1,40 @@
+
+      ▄▀▀▄        Antigravity CLI 1.5.29
+     ▀▀▀▀▀▀       person@example.com (Google AI Pro)
+    ▀▀▀▀▀▀▀▀      Gemini 4 Neon (High)                                         
+   ▄▀▀    ▀▀▄     /srv/app
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────                                        
+> Write a 500-word essay about the history of screen. Do not use any tools.
+
+▸ Thought for 4s, 147 tokens                                                                        
+  Ambiguity exists between electronic display screens and traditional architectural partitions...   
+
+  ⎿  Interrupted · What should Antigravity CLI do instead?                                          
+────────────────────────────────────────────────────────────────────────────────────────────────────
+> Also add a title.
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                         auto · Gemini 4 Neon · high
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

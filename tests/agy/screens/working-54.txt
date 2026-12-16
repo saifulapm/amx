@@ -1,0 +1,40 @@
+
+      ▄▀▀▄
+     ▀▀▀▀▀▀
+    ▀▀▀▀▀▀▀▀
+   ▄▀▀    ▀▀▄
+  ▄▀▀      ▀▀▄
+
+  Antigravity CLI 1.5.29
+  person@example.com (Google AI Pro)
+  Gemini 4 Neon (High)                                
+  /srv/app
+
+───────────────────────────────────────────────────   
+> Write a 500-word essay about the history of tmux.   
+  Do not use any tools.                               
+⣯  Targeting an essay length around five hundred... 1s
+└ Tip: Use /diff to view uncommitted changes in your w
+──────────────────────────────────────────────────────
+> Auto mode: edits & safe commands auto-approved (... 
+──────────────────────────────────────────────────────
+esc to cancel              auto · Gemini 4 Neon · high
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

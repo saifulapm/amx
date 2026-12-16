@@ -1,0 +1,40 @@
+
+      ▄▀▀▄        Antigravity CLI 1.5.29
+     ▀▀▀▀▀▀       person@example.com (Google AI Pro)
+    ▀▀▀▀▀▀▀▀      Gemini 4 Neon (High)                                          
+   ▄▀▀    ▀▀▄     /srv/app
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+> @                                                                  
+────────────────────────────────────────────────────────────────────────────────────────────────────
+> conversation: 		   Conversation  Reference a past conversation                      
+  .agents/                         Directory     /srv/app
+  .agents/plugins/                 Directory     /srv/app
+  .agents/plugins/log/             Directory     /srv/app
+  .agents/plugins/log/hooks.json   File          /srv/app
+   ↓ 1 more
+
+
+  ↑/↓ Navigate · enter Select · tab Complete
+                                                                         auto · Gemini 4 Neon · high
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

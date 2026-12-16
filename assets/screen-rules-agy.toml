@@ -1,0 +1,85 @@
+# Screen rules for agy, Google's Antigravity CLI. A reader matches the bottom
+# of the pane against them when the hooks go quiet. They matter more for agy
+# than for vendors whose hooks report every stop: agy fires nothing while a
+# permission box is open and nothing when Esc ends a turn. A screen no rule
+# claims reads `unknown`. Matching is documented in assets/screen-rules.toml.
+#
+# Every anchor was read off a live agy 1.5.29 run, captured with
+# `capture-pane -p -J` at 100, 54 and 30 columns and 40 rows. The captures are
+# in tests/agy/screens and src/rules.rs tests every rule against them.
+#
+# agy draws a box of `─` rules around its composer and a status row under it:
+# a hint on the left (`? for shortcuts` idle, `esc to cancel` while a turn or
+# a dialog is open) and the mode, model and effort on the right, cut first in
+# a narrow pane. No [furniture] table: the hint row is not one src/furniture.rs
+# knows how to walk.
+
+# The folder-trust gate, drawn before the composer exists, for a folder agy
+# has not trusted. Its hint row is the one dialog hint that says `enter
+# Confirm`. The question fits on one row at 30 columns. A setup gate.
+[[rule]]
+name = "folder_trust"
+state = "waiting"
+kind = "trust"
+setup = true
+all = ["do you trust the contents"]
+any = ["enter confirm"]
+within = 12
+
+# The permission box, drawn in place of the composer when a command needs
+# approval (raised with `--mode accept-edits`). Four numbered choices, the last
+# `No, cancel`. At 30 columns its hint row is cut after `tab Amend`, and the
+# title has scrolled above the rows a rule sees.
+[[rule]]
+name = "permission_prompt"
+state = "waiting"
+kind = "permission"
+all = ["no, cancel"]
+any = ["tab amend"]
+within = 3
+
+# The `ask_question` tool's menu, drawn in place of the composer: `Question
+# 1/1: <question>`, numbered options and agy's own `Write-in...`. Its hint row
+# ends `esc Skip`, cut away at 30 columns, where the row matches the command
+# popup's; `Write-in` tells them apart.
+[[rule]]
+name = "ask_menu"
+state = "waiting"
+kind = "question"
+all = ["write-in..."]
+any = ["enter select"]
+within = 3
+
+# The command popup `/` opens and the bash mode `!` switches to. Both show
+# `esc to cancel` with no turn running.
+[[rule]]
+name = "popup"
+state = "idle"
+all = ["enter select"]
+any = ["tab complete", "↓"]
+within = 2
+
+[[rule]]
+name = "bash_mode"
+state = "idle"
+all = ["activated bash mode"]
+
+# A running turn: `esc to cancel` on the hint row, or the queued-message hint
+# that takes its place while a message waits for the turn to end. The spinner
+# row above the composer reads `Generating...` or the model's current thought.
+[[rule]]
+name = "working"
+state = "working"
+any = ["esc to cancel", "press up to edit queued"]
+
+# The idle composer: at launch, after a turn, and after Esc ended one, which
+# leaves `⎿  Interrupted · What should Antigravity CLI do instead?` above it.
+# codex draws the same hint, so the composer's lower rule must sit on the row
+# above it.
+[[rule]]
+name = "prompt"
+state = "idle"
+quiescent = true
+all = ["? for shortcuts"]
+any = ["──────────"]
+within = 2

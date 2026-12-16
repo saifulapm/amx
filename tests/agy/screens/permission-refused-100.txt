@@ -1,0 +1,40 @@
+
+      ▄▀▀▄        Antigravity CLI 1.5.29
+     ▀▀▀▀▀▀       person@example.com (Google AI Pro)
+    ▀▀▀▀▀▀▀▀      Gemini 4 Neon (High)                                              
+   ▄▀▀    ▀▀▄     /srv/app
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────                                        
+> Run this exact shell command: curl -sI https://example.com      
+
+● Ran (curl -sI https://example.com) (ctrl+o to expand)                                             
+
+  ⎿  Interrupted · What should Antigravity CLI do instead?                                          
+────────────────────────────────────────────────────────────────────────────────────────────────────
+> Accept-edits mode: file edits auto-approved (shift+tab to cycle)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                                  accept-edits · Gemini 4 Neon · high
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

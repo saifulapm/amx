@@ -1,0 +1,40 @@
+
+      ▄▀▀▄        Antigravity CLI 1.5.29
+     ▀▀▀▀▀▀       person@example.com (Google AI Pro)
+    ▀▀▀▀▀▀▀▀      Gemini 4 Neon (High)                                            
+   ▄▀▀    ▀▀▄     /srv/app
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────                                        
+> Use your ask_question tool to ask me one question: tea or coffee? Offer those two options. Do
+  nothing else.                                                                                     
+
+▸ Thought for 5s, 264 tokens                                                                        
+  Initial interpretation requires calling the question tool for a beverage preference between te... 
+
+? Tea or coffee?                                                                                    
+
+Question                                                       
+────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Question 1/1: Tea or coffee?                                                                        
+
+> 1. Tea
+  2. Coffee
+  3. Write-in...
+
+  ↑/↓ Navigate · enter Select · esc Skip
+esc to cancel                                                            auto · Gemini 4 Neon · high
+
+
+
+
+
+
+
+
+
+
+
+
+

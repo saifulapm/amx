@@ -66,7 +66,8 @@ pub const VENDOR: Vendor = Vendor {
         Capability::Adopt,
     ],
     hooks: Some(HOOKS),
-    screens: None,
+    // Read off live panes at three widths.
+    screens: Some(include_str!("../../assets/screen-rules-agy.toml")),
     transcript: Some(Transcript::Agy),
     // Skills from the project's `.agents/skills`, then the person's
     // `~/.gemini/config/skills` and `~/.agents/skills`, each run as `/name`.
