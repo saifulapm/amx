@@ -59,6 +59,7 @@ fn said_by(format: Transcript, entry: &Value, said: &mut Vec<Said>) {
         Transcript::Pi => pi(entry, said),
         Transcript::Codex => codex(entry, said),
         Transcript::Opencode => opencode(entry, said),
+        Transcript::Agy => agy(entry, said),
     }
 }
 
@@ -69,7 +70,9 @@ fn said_by(format: Transcript, entry: &Value, said: &mut Vec<Said>) {
 /// values; reversed, only the end is parsed. A pi branch needs the whole file.
 fn spoken(format: Transcript, jsonl: &str) -> Box<dyn DoubleEndedIterator<Item = Value> + '_> {
     match format {
-        Transcript::Claude | Transcript::Codex | Transcript::Opencode => Box::new(entries(jsonl)),
+        Transcript::Claude | Transcript::Codex | Transcript::Opencode | Transcript::Agy => {
+            Box::new(entries(jsonl))
+        }
         Transcript::Pi => Box::new(branch(entries(jsonl).collect()).into_iter()),
     }
 }
@@ -150,7 +153,10 @@ fn settle<V: Borrow<Value>>(
     if voice(format, last) != Some(Voice::Assistant) || synthetic(format, last) || cut_off(last) {
         return Some(None);
     }
-    Some(answer_text(last))
+    Some(match format {
+        Transcript::Agy => last["content"].as_str().and_then(trimmed),
+        _ => answer_text(last),
+    })
 }
 
 /// Whether an assistant entry stopped short of an answer: `aborted` (cut
@@ -367,6 +373,10 @@ fn usage_sum(format: Transcript, entry: &Value) -> u64 {
         Transcript::Codex => entry["payload"]["info"]["last_token_usage"]["input_tokens"]
             .as_u64()
             .unwrap_or(0),
+        Transcript::Agy => {
+            entry["input_tokens"].as_u64().unwrap_or(0)
+                + entry["cache_read_tokens"].as_u64().unwrap_or(0)
+        }
         Transcript::Opencode => {
             let tokens = &entry["tokens"];
             [
@@ -411,7 +421,7 @@ pub fn context_and_last_words(format: Transcript, jsonl: &str) -> (Option<u64>, 
 /// either answers. A blank title is no title. Other vendors keep no title.
 pub fn session_title(format: Transcript, jsonl: &str) -> Option<String> {
     match format {
-        Transcript::Pi | Transcript::Codex | Transcript::Opencode => None,
+        Transcript::Pi | Transcript::Codex | Transcript::Opencode | Transcript::Agy => None,
         // Called by the hook on every event; title lines are rare, so skip
         // parsing lines that cannot be one.
         Transcript::Claude => jsonl
@@ -499,6 +509,13 @@ fn voice(format: Transcript, entry: &Value) -> Option<Voice> {
         Transcript::Opencode => match entry["type"].as_str()? {
             "user" => Some(Voice::User),
             "assistant" => Some(Voice::Assistant),
+            _ => None,
+        },
+        // A `SYSTEM_MESSAGE` is agy's own note, such as a subagent's reply.
+        Transcript::Agy => match entry["type"].as_str()? {
+            "USER_INPUT" => Some(Voice::User),
+            "PLANNER_RESPONSE" => Some(Voice::Assistant),
+            "GENERIC" => Some(Voice::Result),
             _ => None,
         },
         Transcript::Codex => None,
@@ -854,6 +871,40 @@ fn opencode_why<V: Borrow<Value>>(newest: impl Iterator<Item = V>) -> Option<Str
             },
         ),
         other => Some(format!("the vendor stopped with reason `{other}`")),
+    }
+}
+
+/// What one agy step said.
+///
+/// agy wraps what the person typed in `<USER_REQUEST>` and adds metadata
+/// after it. A call's arguments are JSON-encoded strings under agy's own
+/// names: `CommandLine` for a command, `Prompt` for a subagent's task, and a
+/// `toolSummary` on most calls (1.5.29).
+fn agy(entry: &Value, said: &mut Vec<Said>) {
+    match voice(Transcript::Agy, entry) {
+        Some(Voice::User) => {
+            let written = entry["content"].as_str().unwrap_or_default();
+            prompt(
+                Some(tagged(written, "USER_REQUEST").unwrap_or(written)),
+                said,
+            );
+        }
+        Some(Voice::Assistant) => {
+            text(entry["content"].as_str(), said);
+            for call in entry["tool_calls"].as_array().into_iter().flatten() {
+                let arg = |name: &str| {
+                    let raw = call["args"][name].as_str()?;
+                    Some(serde_json::from_str::<String>(raw).unwrap_or_else(|_| raw.to_string()))
+                };
+                let input = serde_json::json!({
+                    "command": arg("CommandLine"),
+                    "prompt": arg("Prompt"),
+                    "description": arg("toolSummary"),
+                });
+                tool(call["name"].as_str(), &input, said);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -1899,6 +1950,73 @@ mod tests {
     const OPENCODE_PERMISSION: &str = include_str!("../tests/opencode/messages/permission.jsonl");
     const OPENCODE_QUESTION: &str = include_str!("../tests/opencode/messages/question.jsonl");
     const OPENCODE_FAILURE: &str = include_str!("../tests/opencode/messages/failure.jsonl");
+
+    const AGY_TURN: &str = include_str!("../tests/agy/transcripts/turn.jsonl");
+    const AGY_DENIED: &str = include_str!("../tests/agy/transcripts/denied.jsonl");
+    const AGY_INTERRUPT: &str = include_str!("../tests/agy/transcripts/interrupt.jsonl");
+    const AGY_QUEUED: &str = include_str!("../tests/agy/transcripts/queued.jsonl");
+    const AGY_SUBAGENT: &str = include_str!("../tests/agy/transcripts/subagent.jsonl");
+
+    #[test]
+    fn conversation_reads_an_agy_transcript_in_order() {
+        // The prompt without agy's metadata, the call with its argument
+        // decoded, and no tool result.
+        assert_eq!(
+            read(Transcript::Agy, AGY_TURN),
+            vec![
+                Said::Prompt(
+                    "Run the shell command 'echo hi' and then reply with just the word done."
+                        .to_string()
+                ),
+                tool("run_command", Some("echo hi")),
+                Said::Text("done".to_string()),
+            ]
+        );
+        // agy's system messages about a subagent are not the person's.
+        let said = read(Transcript::Agy, AGY_SUBAGENT);
+        assert_eq!(
+            said[1],
+            tool("invoke_subagent", Some("Reply with the word pong."))
+        );
+        assert_eq!(
+            said.iter()
+                .filter(|said| matches!(said, Said::Prompt(_)))
+                .count(),
+            3
+        );
+    }
+
+    #[test]
+    fn conversation_answers_an_agy_turn_with_its_last_response() {
+        assert_eq!(answer(Transcript::Agy, AGY_TURN).as_deref(), Some("done"));
+        assert_eq!(
+            answer(Transcript::Agy, AGY_DENIED).as_deref(),
+            Some("The command `echo hi` was blocked: `tool call denied by pre-tool hook`.")
+        );
+        assert!(
+            answer(Transcript::Agy, AGY_QUEUED)
+                .is_some_and(|said| said.starts_with("From OpenBSD to Everywhere")),
+            "the queued message's turn answers last"
+        );
+        // A call waiting on its result, the result itself, and a prompt the
+        // Esc cut off before any response are all turns with no answer yet.
+        assert_eq!(answer(Transcript::Agy, &codex_until(AGY_TURN, 2)), None);
+        assert_eq!(answer(Transcript::Agy, &codex_until(AGY_TURN, 3)), None);
+        assert_eq!(answer(Transcript::Agy, AGY_INTERRUPT), None);
+    }
+
+    #[test]
+    fn conversation_latest_and_context_of_an_agy_transcript() {
+        assert_eq!(latest(Transcript::Agy, AGY_TURN).as_deref(), Some("done"));
+        assert_eq!(
+            latest(Transcript::Agy, &codex_until(AGY_TURN, 2)).as_deref(),
+            Some("run_command echo hi")
+        );
+        // The last response's input plus its cache reads; `input_tokens`
+        // excludes the cache.
+        assert_eq!(usage_context(Transcript::Agy, AGY_TURN), Some(12370));
+        assert_eq!(session_title(Transcript::Agy, AGY_TURN), None);
+    }
 
     #[test]
     fn conversation_reads_an_opencode_list_in_order() {

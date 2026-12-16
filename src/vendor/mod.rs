@@ -750,6 +750,11 @@ pub enum Transcript {
     /// line as `message.list` returns it in opencode 2.0.16. amx never opens
     /// opencode's own database.
     Opencode,
+    /// agy's `transcript.jsonl` under its conversation's `brain/` directory:
+    /// one entry per step, typed `USER_INPUT`, `PLANNER_RESPONSE` (text in
+    /// `content`, calls in `tool_calls`), `GENERIC` (a tool's result) or
+    /// `SYSTEM_MESSAGE`. As of agy 1.5.29.
+    Agy,
 }
 
 /// Something amx can do only with the vendor's cooperation.
