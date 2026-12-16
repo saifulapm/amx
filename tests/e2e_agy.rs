@@ -346,3 +346,101 @@ fn a_model_only_agy_lists_starts_agy_and_one_it_does_not_is_refused() {
     let why = String::from_utf8_lossy(&out.stderr);
     assert!(why.contains("agy models"), "{why}");
 }
+
+/// A mock agy started by hand in a tmux session of its own, as a person
+/// would, returning its pane once its first turn is written.
+///
+/// tmux reports a pane's command by the name its process was started as, so
+/// the shell running the stand-in is started through a symlink called
+/// `agy`. The pane has amx on PATH and this harness's state and home, but
+/// no agent id.
+fn an_agy_started_by_hand(amx: &Harness, scenario_name: &str) -> (String, String) {
+    let named = amx.home().join("agy");
+    std::os::unix::fs::symlink("/bin/sh", &named).expect("a shell called agy");
+    let state = amx.state_root();
+    let state = state.parent().expect("the state directory");
+    let pane = amx.tmux(&[
+        "new-session",
+        "-d",
+        "-c",
+        &amx.home().to_string_lossy(),
+        "-P",
+        "-F",
+        "#{pane_id}",
+        "--",
+        "env",
+        "-u",
+        "AMX_ID",
+        "-u",
+        "AMX_DIR",
+        &format!("MOCK_AGY_SCENARIO={}", scenario(scenario_name).display()),
+        &format!("PATH={}", path_to_agy(amx)),
+        &format!("AMX_STATE_DIR={}", state.display()),
+        &format!("HOME={}", amx.home().display()),
+        &named.to_string_lossy(),
+        &fixtures().join("agy").to_string_lossy(),
+        &format!(
+            "--settings={{\"trustedWorkspaces\":[{}]}}",
+            json!(amx.home().to_string_lossy())
+        ),
+        &format!("--prompt-interactive={TASK}"),
+    ]);
+    let session = amx.until("the conversation agy minted", || {
+        said_in(amx, &pane)
+            .lines()
+            .find_map(|line| line.strip_prefix("session: started "))
+            .map(str::to_string)
+    });
+    amx.until("the first turn's answer", || {
+        std::fs::read_to_string(transcript(amx, &session))
+            .ok()
+            .filter(|lines| lines.contains("Fixed."))
+            .map(|_| ())
+    });
+    (pane, session)
+}
+
+#[test]
+fn adopt_takes_over_an_agy_by_the_conversation_its_tool_shell_names() {
+    let amx = Harness::new();
+    let (pane, session) = an_agy_started_by_hand(&amx, "takes-a-message");
+
+    // Run `amx adopt` as agy's shell tool would: ANTIGRAVITY_CONVERSATION_ID
+    // names the conversation.
+    let id = "their-agy-a1b";
+    let out = amx
+        .amx_command(&["adopt", "--name", id, "--task", TASK])
+        .env_remove("CLAUDE_CODE_SESSION_ID")
+        .env_remove("PI_SESSION_ID")
+        .env_remove("CODEX_SESSION_ID")
+        .env("ANTIGRAVITY_CONVERSATION_ID", &session)
+        .env("TMUX_PANE", &pane)
+        .output()
+        .expect("running amx adopt");
+    assert!(
+        out.status.success(),
+        "amx adopt: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(amx.meta(id)["agent"], "agy");
+    assert_eq!(amx.meta(id)["session"], session);
+
+    // The hooks carry no AMX_ID and reach the record by conversation id.
+    let out = amx.amx(&["send", id, "and now the linter"]);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "agy took the message: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let out = amx.amx(&["result", id, "--timeout", "30"]);
+    assert!(
+        out.status.success(),
+        "amx result: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout).trim(),
+        "The linter is clean."
+    );
+}
