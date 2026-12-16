@@ -868,8 +868,10 @@ answer. Seen with `sleep 60` on 2026-12-16.
 
 **Not measured.** Images: amx gives agy none. A `/resume` inside a pane to
 another conversation, whose events would name a session the record does not
-hold. Whether a Stop with a background command or a subagent still running
-says `fullyIdle: false`, which would let amx keep the turn open.
+hold. A Stop while a subagent still runs says `fullyIdle: false` (measured),
+but amx does not read it, so that turn reads as over until the subagent's
+reply wakes the agent; whether a Stop on a backgrounded command says the same
+is not measured.
 
 ## What the dogfood saw
 
