@@ -11,8 +11,8 @@
 # edit to the file needs a new `amx allow`. A project file cannot set
 # `permission`, `trust` or `subagents_may_escalate`.
 
-# The command a new agent runs: claude, pi, codex, opencode or your own. amx
-# tells the vendor from the program name, so
+# The command a new agent runs: claude, pi, codex, opencode, agy or your own.
+# amx tells the vendor from the program name, so
 # `claude --dangerously-skip-permissions` is still claude and gets its dials.
 agent = "claude"
 
@@ -66,6 +66,8 @@ trust = false
 #             workspace-write or danger-full-access; effort is low, medium,
 #             high, xhigh or max.
 #   opencode: model is provider/model; permission is auto; no effort dial.
+#   agy:      model is any id `agy models` lists; permission is accept-edits,
+#             auto or plan; effort is none, low, medium, high, xhigh or max.
 # model = "opus"
 # permission = "plan"
 # effort = "high"
@@ -196,3 +198,7 @@ shelve_after = 259200
 # OPENCODE_DISABLE_AUTOUPDATE = "1"
 #
 # OPENCODE_CONFIG_CONTENT set here replaces the model amx would have passed.
+
+[agy]
+# models = ["gemini-4-neon-high", "claude-opus-5-5-high"]
+# args = ["--sandbox"]

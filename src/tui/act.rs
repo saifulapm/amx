@@ -3653,7 +3653,13 @@ mod tests {
             suggest(&line, &as_claude(), None, &no_env, a_project(), &[]).expect("the table");
         assert_eq!(
             offered(&found),
-            ["agent:claude", "agent:pi", "agent:codex", "agent:opencode"]
+            [
+                "agent:claude",
+                "agent:pi",
+                "agent:codex",
+                "agent:opencode",
+                "agent:agy"
+            ]
         );
         assert_eq!(
             (found.word, found.chosen),
@@ -3685,13 +3691,15 @@ mod tests {
         line.choose(1);
         line.choose(1);
         line.choose(1);
+        line.choose(1);
         assert_eq!(
             line.suggest.as_ref().expect("the list").chosen,
             0,
             "past the last of them is the first"
         );
         line.choose(-1);
-        assert_eq!(line.suggest.as_ref().expect("the list").chosen, 3);
+        assert_eq!(line.suggest.as_ref().expect("the list").chosen, 4);
+        line.choose(-1);
         line.choose(-1);
         line.choose(-1);
         assert_eq!(line.suggest.as_ref().expect("the list").chosen, 1);

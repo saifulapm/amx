@@ -229,6 +229,29 @@ mod tests {
     }
 
     #[test]
+    fn setup_writes_agys_plugin_where_agy_loads_one() {
+        // A directory under `~/.gemini/config/plugins` with a `plugin.json`,
+        // which agy loads with no install step. Its `hooks.json` is amx's own;
+        // the person's `~/.gemini/config/hooks.json` is never opened.
+        let home = TempDir::new().unwrap();
+        let plugin = home.path().join(".gemini/config/plugins/amx");
+
+        let (code, printed) = said(Some("agy"), home.path(), 1);
+
+        assert_eq!(code, exit::OK, "{printed}");
+        assert!(printed.contains("wrote the plugin to"), "{printed}");
+        let hooks = std::fs::read_to_string(plugin.join("hooks.json")).expect("the hooks");
+        assert!(hooks.contains("\"amx _hook\""), "{hooks}");
+        assert!(plugin.join("plugin.json").exists());
+        assert!(!home.path().join(".gemini/config/hooks.json").exists());
+        assert!(
+            said(Some("agy"), home.path(), 2)
+                .1
+                .contains("nothing to do")
+        );
+    }
+
+    #[test]
     fn setup_writes_opencodes_plugin_where_its_tui_loads_one() {
         // Into `OPENCODE_CONFIG_DIR`, else the default config dir. No config
         // file of the person's is opened.

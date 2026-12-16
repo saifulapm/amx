@@ -9,6 +9,7 @@
 
 use std::collections::BTreeMap;
 
+pub mod agy;
 pub mod claude;
 pub mod codex;
 pub mod opencode;
@@ -788,7 +789,13 @@ pub const DEFAULT: &str = "default";
 ///
 /// claude must stay first: `rules::of` uses `entries().first()` for the
 /// screens of an unregistered agent.
-static TABLE: [Vendor; 4] = [claude::VENDOR, pi::VENDOR, codex::VENDOR, opencode::VENDOR];
+static TABLE: [Vendor; 5] = [
+    claude::VENDOR,
+    pi::VENDOR,
+    codex::VENDOR,
+    opencode::VENDOR,
+    agy::VENDOR,
+];
 
 /// The hooks a record's `agent` reports through, or `None` for a vendor
 /// without hooks.
@@ -979,9 +986,9 @@ mod tests {
     }
 
     #[test]
-    fn the_table_lists_claude_first_then_pi_then_codex_then_opencode() {
+    fn the_table_lists_claude_first_then_pi_codex_opencode_and_agy() {
         let names: Vec<_> = table().iter().map(|v| v.name).collect();
-        assert_eq!(names, ["claude", "pi", "codex", "opencode"]);
+        assert_eq!(names, ["claude", "pi", "codex", "opencode", "agy"]);
         assert!(
             !names.contains(&SECOND.name),
             "the second vendor is a fixture, not an agent anybody can spawn"
@@ -2015,7 +2022,8 @@ mod tests {
 
     #[test]
     fn the_vendors_before_opencode_keep_the_argv_and_keys_they_had() {
-        for vendor in table().iter().filter(|vendor| vendor.name != "opencode") {
+        let before = |vendor: &&Vendor| !["opencode", "agy"].contains(&vendor.name);
+        for vendor in table().iter().filter(before) {
             assert_eq!(vendor.prompt_flag, None, "{}", vendor.name);
             let popups: &[char] = match vendor.name {
                 "codex" => &['$'],

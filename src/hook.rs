@@ -120,6 +120,11 @@ pub fn run(
     let Ok(payload) = serde_json::from_str::<Value>(&text) else {
         return exit::OK;
     };
+    // agy names its keys in camelCase, the only vendor to, and amx reads them
+    // in the keys every other vendor sends.
+    let Some(payload) = crate::vendor::agy::translated(payload) else {
+        return exit::OK;
+    };
     let Some(agent) = whose(id, pane, root, &payload) else {
         return exit::OK;
     };
@@ -4306,6 +4311,95 @@ mod tests {
             (state.state, state.turn_open, state.result.as_deref()),
             (Phase::Idle, false, Some("hi"))
         );
+    }
+
+    #[test]
+    fn hook_an_agy_turn_is_read_from_its_own_payloads() {
+        // Payloads as agy 1.5.29 sends them to the plugin's `amx _hook`.
+        let root = TempDir::new().unwrap();
+        let agent = Agent::create(
+            root.path(),
+            &Meta {
+                agent: Some("agy --mode auto".to_string()),
+                ..meta()
+            },
+        )
+        .unwrap();
+        let send = |event: &str, more: Value| {
+            let mut payload = json!({
+                "conversationId": "8b35cb69-66c6-41ad-87c4-ffee54314f6f",
+                "rootConversationId": "8b35cb69-66c6-41ad-87c4-ffee54314f6f",
+                "cwd": "/srv/app",
+                "hookEventName": event,
+                "lastUserInput": "say hi",
+                "transcriptPath": "/nowhere/transcript_full.jsonl"
+            });
+            for (key, value) in more.as_object().unwrap() {
+                payload[key] = value.clone();
+            }
+            let mut out = Vec::new();
+            run(
+                Some(agent.id()),
+                None,
+                root.path(),
+                &mut payload.to_string().as_bytes(),
+                &mut out,
+                &Config::default(),
+                None,
+            );
+            assert!(out.is_empty(), "agy denies a tool on any {{}} it reads");
+        };
+
+        send("SessionStart", json!({}));
+        assert_eq!(
+            agent.meta().unwrap().session.as_deref(),
+            Some("8b35cb69-66c6-41ad-87c4-ffee54314f6f")
+        );
+
+        send("PreInvocation", json!({ "invocationNum": 0 }));
+        let state = agent.state().unwrap();
+        assert_eq!((state.state, state.turn_open), (Phase::Working, true));
+
+        send(
+            "PreToolUse",
+            json!({ "toolCall": { "name": "ask_question", "id": "c1", "args": {
+                "questions": [{ "question": "Tea or coffee?", "options": ["Tea", "Coffee"], "is_multi_select": false }]
+            } } }),
+        );
+        let state = agent.state().unwrap();
+        assert_eq!(
+            (state.state, state.kind, state.question.as_deref()),
+            (Phase::Waiting, Some(Kind::Question), Some("Tea or coffee?"))
+        );
+
+        // A subagent's start and the model called again change nothing.
+        send(
+            "SessionStart",
+            json!({ "conversationId": "42d189fd-fde6-47c3-aa9e-49fa67319a14" }),
+        );
+        send("PreInvocation", json!({ "invocationNum": 1 }));
+        let state = agent.state().unwrap();
+        assert_eq!(state.state, Phase::Waiting);
+        assert_eq!(
+            agent.meta().unwrap().session.as_deref(),
+            Some("8b35cb69-66c6-41ad-87c4-ffee54314f6f")
+        );
+
+        send(
+            "PreToolUse",
+            json!({ "toolCall": { "name": "run_command", "id": "c2", "args": { "CommandLine": "ls" } } }),
+        );
+        assert_eq!(
+            agent.state().unwrap().summary.as_deref(),
+            Some("Running run_command")
+        );
+
+        send(
+            "Stop",
+            json!({ "terminationReason": "NO_TOOL_CALL", "fullyIdle": true }),
+        );
+        let state = agent.state().unwrap();
+        assert_eq!((state.state, state.turn_open), (Phase::Idle, false));
     }
 
     #[test]

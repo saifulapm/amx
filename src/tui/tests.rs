@@ -487,6 +487,14 @@ fn profile_the_effort_dial_offers_the_levels_the_vendor_declares() {
     );
     profile.effort = "minimal".to_string();
     profile.cycle_vendor();
+    assert_eq!(profile.agent, "agy");
+    assert_eq!(
+        profile.effort,
+        registry::DEFAULT,
+        "agy has no level called minimal, so the dial rests at the sentinel"
+    );
+    profile.effort = "minimal".to_string();
+    profile.cycle_vendor();
     assert_eq!(profile.agent, "claude");
     assert_eq!(
         profile.effort,
@@ -599,6 +607,8 @@ fn header_dials_the_vendor_cycle_starts_at_the_command_config_asked_for() {
     assert_eq!(profile.agent, "codex");
     profile.cycle_vendor();
     assert_eq!(profile.agent, "opencode");
+    profile.cycle_vendor();
+    assert_eq!(profile.agent, "agy");
 
     profile.cycle_vendor();
     assert_eq!(
@@ -631,6 +641,8 @@ fn header_dials_a_turned_vendor_takes_the_dials_it_declares_and_no_others() {
     assert_eq!(profile.agent, "codex");
     profile.cycle_vendor();
     assert_eq!(profile.agent, "opencode");
+    profile.cycle_vendor();
+    assert_eq!(profile.agent, "agy");
 
     profile.cycle_vendor();
     assert_eq!(
@@ -647,7 +659,7 @@ fn header_dials_a_turned_vendor_takes_the_dials_it_declares_and_no_others() {
 
 #[test]
 fn header_dials_the_vendor_key_leaves_a_command_it_could_not_put_back() {
-    // Four registered vendors, so the fourth press is back at claude.
+    // Five registered vendors, so the fifth press is back at claude.
     let mut profile = Profile::default();
     profile.cycle_vendor();
     assert_eq!(profile.agent, "pi");
@@ -655,6 +667,8 @@ fn header_dials_the_vendor_key_leaves_a_command_it_could_not_put_back() {
     assert_eq!(profile.agent, "codex");
     profile.cycle_vendor();
     assert_eq!(profile.agent, "opencode");
+    profile.cycle_vendor();
+    assert_eq!(profile.agent, "agy");
     profile.cycle_vendor();
     assert_eq!(profile.agent, "claude");
 
@@ -671,6 +685,8 @@ fn header_dials_the_vendor_key_leaves_a_command_it_could_not_put_back() {
     assert_eq!(profile.agent, "codex");
     profile.cycle_vendor();
     assert_eq!(profile.agent, "opencode");
+    profile.cycle_vendor();
+    assert_eq!(profile.agent, "agy");
     profile.cycle_vendor();
     assert_eq!(profile.agent, "claude --add-dir ..");
 }

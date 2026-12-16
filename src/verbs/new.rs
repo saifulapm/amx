@@ -1449,14 +1449,14 @@ mod tests {
         };
         assert_eq!(
             named(&Config::default()),
-            ["claude", "pi", "codex", "opencode"]
+            ["claude", "pi", "codex", "opencode", "agy"]
         );
         assert_eq!(
             named(&Config {
                 agent: "pi --approve".to_string(),
                 ..Config::default()
             }),
-            ["pi", "claude", "codex", "opencode"],
+            ["pi", "claude", "codex", "opencode", "agy"],
             "the configured command, read as the harness it runs"
         );
         assert_eq!(
@@ -1464,7 +1464,7 @@ mod tests {
                 agent: "mock-claude".to_string(),
                 ..Config::default()
             }),
-            ["claude", "pi", "codex", "opencode"],
+            ["claude", "pi", "codex", "opencode", "agy"],
             "an agent amx has no entry for is nobody in the table"
         );
     }

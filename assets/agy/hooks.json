@@ -1,0 +1,13 @@
+{
+  "amx": {
+    "SessionStart": [{ "type": "command", "command": "amx _hook" }],
+    "PreInvocation": [{ "type": "command", "command": "amx _hook" }],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [{ "type": "command", "command": "amx _hook" }]
+      }
+    ],
+    "Stop": [{ "type": "command", "command": "amx _hook" }]
+  }
+}
