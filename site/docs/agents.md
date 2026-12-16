@@ -1,6 +1,6 @@
 # Agents
 
-amx knows four coding agent CLIs by name. Anything else still runs, as a pane
+amx knows five coding agent CLIs by name. Anything else still runs, as a pane
 amx watches from the outside.
 
 | Agent | Command | Measured against | Reports through |
@@ -9,6 +9,7 @@ amx watches from the outside.
 | pi | `pi` | 0.85.1 | an extension in `~/.pi/agent/extensions/amx.ts` |
 | Codex CLI | `codex` | 0.157.1 | hook groups in codex's `hooks.json` |
 | opencode | `opencode` | 2.0.16 | a TUI plugin in opencode's config directory |
+| Antigravity CLI | `agy` | 1.5.29 | a plugin in `~/.gemini/config/plugins/amx` |
 
 `claude` is the default. To make another the default, set it in the config:
 
@@ -29,6 +30,7 @@ amx setup claude
 amx setup pi
 amx setup codex
 amx setup opencode
+amx setup agy
 ```
 
 | Agent | What `setup` writes |
@@ -37,8 +39,9 @@ amx setup opencode
 | pi | An extension at `~/.pi/agent/extensions/amx.ts`. With `--subagent`, also `amx-subagent.ts`, a `subagent` tool that calls `amx sub`. |
 | codex | Four hook groups merged into `hooks.json` in `$CODEX_HOME` (else `~/.codex`), and a `[hooks.state]` entry per group in `config.toml` marking them trusted, so codex starts without its hooks-review screen. |
 | opencode | A plugin at `plugins/amx/tui.js` in `$OPENCODE_CONFIG_DIR` (else `~/.config/opencode`). No config file is edited. |
+| agy | A plugin directory at `~/.gemini/config/plugins/amx`: `plugin.json` and `hooks.json`. agy loads it with no install step. Your `hooks.json` and settings are not touched. |
 
-Rules that hold for all four:
+Rules that hold for all five:
 
 - Any file of yours at the target path is copied aside before amx writes, and
   the copy is named in the output.
@@ -57,16 +60,16 @@ which agents are unwired.
 
 ## What each supports
 
-| | claude | pi | codex | opencode |
-| --- | --- | --- | --- | --- |
-| Reports state and answers | yes | yes | yes | yes |
-| Transcript on the card and in `logs` | yes | yes | yes | yes |
-| `resume` | yes | yes | yes | yes |
-| `fork` | yes | yes | yes | no |
-| `adopt` | yes | yes | yes | no |
-| `trust = true` answers the folder-trust screen | yes | yes | not needed | no screen |
-| Vendor agents (`@name` at the front of a task) | yes | no | no | no |
-| Live answer text on the card while working | no | yes | no | yes |
+| | claude | pi | codex | opencode | agy |
+| --- | --- | --- | --- | --- | --- |
+| Reports state and answers | yes | yes | yes | yes | yes |
+| Transcript on the card and in `logs` | yes | yes | yes | yes | yes |
+| `resume` | yes | yes | yes | yes | yes |
+| `fork` | yes | yes | yes | no | no |
+| `adopt` | yes | yes | yes | no | yes |
+| `trust = true` answers the folder-trust screen | yes | yes | not needed | no screen | yes |
+| Vendor agents (`@name` at the front of a task) | yes | no | no | no | no |
+| Live answer text on the card while working | no | yes | no | yes | no |
 
 A verb the agent cannot do is refused before anything starts, naming what is
 missing.
@@ -83,6 +86,7 @@ vendor uses its own default.
 | pi | `--model`: any `provider/id` from `pi --list-models` | none | `--thinking`: `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` |
 | codex | `--model`: any model codex lists | `--sandbox`: `read-only`, `workspace-write`, `danger-full-access` | `-c model_reasoning_effort=`: `low`, `medium`, `high`, `xhigh`, `max` |
 | opencode | the `model` in `OPENCODE_CONFIG_CONTENT` | `--auto`: `auto` | none |
+| agy | `--model`: any model `agy models` lists | `--mode`: `accept-edits`, `auto`, `plan` | `--effort`: `none`, `low`, `medium`, `high`, `xhigh`, `max` |
 
 A value outside the list, or a dial the vendor lacks, is refused with exit 64
 and the valid values:
@@ -119,6 +123,7 @@ Where each list comes from:
 | pi | `pi --list-models`, cached for an hour |
 | codex | `codex debug models`, the ones its own picker shows, cached for an hour |
 | opencode | none; use `--agent opencode` or the config's `[opencode] models` |
+| agy | `agy models`, cached for an hour |
 
 A `models` list in a vendor's config table replaces the vendor's own. A model
 nobody lists is refused, naming what each vendor takes. `--agent` settles the
@@ -170,9 +175,27 @@ to end the turn first, so the shared service does not resume it later.
 opencode puts no session variable in the environment of the commands it runs,
 so it cannot be adopted, and its TUI has no way to fork a session.
 
+### agy
+
+agy mints its conversation id and first names it in its first prompt's hook,
+so amx learns the session then. The task goes on `--prompt-interactive`, and
+`resume` opens the conversation with `--conversation <id>`. agy has no way to
+fork a conversation.
+
+agy wires four moments (session start, model call, tool call, turn end). It
+calls its hook before every model call, so amx opens a turn only on the first
+call of one. agy runs no hook while a permission box is open or when Escape
+ends a turn, so amx reads both off the screen. The answer is the last response
+in agy's transcript, since its turn-end hook carries none.
+
+agy trusts a folder only by its exact path. With `trust = true`, amx passes
+`--settings={"trustedWorkspaces":["<folder>"]}` naming the folder the agent
+runs in, which lasts for that run and writes nothing. A `--settings` of your
+own stands, and amx adds none. amx gives agy no images.
+
 ## Vendor tables in the config
 
-Each of the four can have a table named after its command:
+Each of the five can have a table named after its command:
 
 ```toml
 [claude]

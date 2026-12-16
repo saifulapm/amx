@@ -105,6 +105,8 @@ Set `trust = true` to have amx answer it for the worktrees it cuts:
 - claude: amx writes an entry for the tree into claude's own trust store,
   `~/.claude.json`, under claude's lock, and removes it when the tree goes.
 - pi: amx passes `--approve` and writes nothing.
+- agy: amx passes `--settings` naming the folder the agent runs in, and
+  writes nothing.
 
 codex keys trust on the main checkout, so a worktree of a repository you
 already trust is trusted. opencode has no such screen.

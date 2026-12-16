@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>amx: run coding agents as tmux panes</title>
-  <meta name="description" content="amx starts claude, pi, codex or opencode in tmux sessions of their own, keeps them in one list you can answer from, and gives scripts exit codes.">
+  <meta name="description" content="amx starts claude, pi, codex, opencode or agy in tmux sessions of their own, keeps them in one list you can answer from, and gives scripts exit codes.">
   <meta name="theme-color" content="#1e1f22" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)">
   <link rel="canonical" href="https://saifulapm.github.io/amx/">
@@ -16,7 +16,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="amx">
   <meta property="og:title" content="amx: run coding agents as tmux panes">
-  <meta property="og:description" content="Start claude, pi, codex or opencode in tmux sessions of their own, keep them in one list you can answer from, and script them with exit codes.">
+  <meta property="og:description" content="Start claude, pi, codex, opencode or agy in tmux sessions of their own, keep them in one list you can answer from, and script them with exit codes.">
   <meta property="og:url" content="https://saifulapm.github.io/amx/">
   <meta property="og:image" content="https://saifulapm.github.io/amx/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -41,7 +41,7 @@
         <code id="install">curl -fsSL https://<wbr>saifulapm.github.io/amx/<wbr>install.sh | sh</code>
         <button type="button" class="copy" data-copy="install">Copy</button>
       </div>
-      <p class="note">Prebuilt for Linux and macOS, on x86_64 and arm64. amx needs tmux 3.2 or newer. Then run <code>amx setup claude</code> (or <code>pi</code>, <code>codex</code>, <code>opencode</code>) and <code>amx doctor</code>.</p>
+      <p class="note">Prebuilt for Linux and macOS, on x86_64 and arm64. amx needs tmux 3.2 or newer. Then run <code>amx setup claude</code> (or <code>pi</code>, <code>codex</code>, <code>opencode</code>, <code>agy</code>) and <code>amx doctor</code>.</p>
       <p class="actions">
         <a class="button" href="docs/quick-start/">Read the docs</a>
         <a href="https://github.com/saifulapm/amx">Source on GitHub</a>
@@ -81,7 +81,7 @@
           <p>In a git repository each agent works in its own worktree on <code>amx/&lt;id&gt;</code>. <code>amx diff</code> shows what it changed, the row shows its pull request, and <code>amx sweep</code> clears the ones that landed.</p>
         </div>
         <div>
-          <h3>claude, pi, codex and opencode</h3>
+          <h3>claude, pi, codex, opencode and agy</h3>
           <p><code>amx setup &lt;agent&gt;</code> wires the agent's hooks so it reports each turn and question. Any other command still gets a pane and a row, read off its screen.</p>
         </div>
       </div>

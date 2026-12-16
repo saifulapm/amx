@@ -25,6 +25,12 @@ not have yet:
   composer characters that open a popup (`popups`), a cancel that takes two
   presses (`cancel_presses`), and a message list the plugin writes
   (`Transcript::Opencode`).
+- agy (`src/vendor/agy.rs`): a plugin whose directory sits under the home with
+  no variable to move it (`Wire::Plugin.dir_env` of `None`), a model listing of
+  one id per row (`Models::Ids`), a trust answer that names the folder
+  (`trust::Flag::spelled`), payloads in camelCase that the hook translates
+  before it reads them (`agy::translated`), and a fifth transcript shape
+  (`Transcript::Agy`).
 
 ## The shape: a descriptor, not a trait
 
@@ -34,7 +40,7 @@ behaviour. What one declares is data a person can read in one sitting and
 diff against the vendor's own `--help`. Where a field would want a function
 is where to think again, and not before.
 
-Four real entries exist: `claude`, `pi`, `codex` and `opencode`, each in
+Five real entries exist: `claude`, `pi`, `codex`, `opencode` and `agy`, each in
 `src/vendor/<name>.rs`. Their sections below say what each can do and what it
 cannot. A test-only vendor, `src/vendor/second.rs`, is nobody's agent and is
 not in the table. It exists so every law about the table is proved against a
@@ -786,6 +792,77 @@ fixed in this pass.
   that runs each command as `bash -c '<the whole line>'`, the shell's own
   argv carries the words, so the check needs those shells filtered out. Not
   amx's.
+
+## agy
+
+agy, Google's Antigravity CLI, is the fifth real entry, in
+`src/vendor/agy.rs`. Every value in it was read off agy 1.5.29 on 2026-12-16:
+the flags off `agy --help`, the hooks off a capture plugin that logged each
+payload while agy ran turns in tmux, and the screens off live panes at 100, 54
+and 30 columns, kept in `tests/agy/screens`. herdr's and workmux's agy support
+were read for what they had found first; neither reads a permission box or a
+question off hooks.
+
+**The wire.** agy loads every directory under `~/.gemini/config/plugins/`
+holding a `plugin.json` with no install step, and runs the hooks its
+`hooks.json` lists. `amx setup agy` writes `plugins/amx/` there and opens no
+other file; the person's own `~/.gemini/config/hooks.json` is never touched.
+No variable moves the directory, so the wire's `dir_env` is `None`.
+
+**The payloads.** agy names its keys in camelCase (`conversationId`,
+`hookEventName`, `transcriptPath`, `lastUserInput`, `toolCall`), so `_hook`
+turns an agy payload into amx's keys before reading it (`agy::translated`).
+The session is `rootConversationId`, so a subagent's events land on its
+parent's record and name the child as `agent_id`.
+
+**The moments.** Four are wired. Started is `SessionStart`, which agy fires
+only at a new conversation's first prompt: never at launch and never on a
+resume. Prompted is `PreInvocation`, which fires before every model call;
+only the first of a turn (`invocationNum` 0) opens one, and the rest are
+dropped. A message queued during a turn arrives as a Stop, then a
+`PreInvocation` 0 carrying it. Calling is `PreToolUse`; a handler that prints
+`{}` there denies the tool, so `_hook` prints nothing. The question tool is
+`ask_question`, whose plain option strings are reshaped into labels. Ended is
+`Stop`, whose payload holds no answer, so the answer is the transcript's last
+response, which agy has written by then. agy fires nothing while a permission
+box is open and nothing when Escape ends a turn: the screen rules carry both.
+
+**Sessions.** agy mints its conversation ids and takes none to start under.
+`--conversation <id>` resumes one, as two words; `-c`, `--continue`, `-r` and
+`--resume` are what a resume replaces. There is no fork. Commands agy runs see
+`ANTIGRAVITY_CONVERSATION_ID`, which is how `adopt` finds the conversation,
+and which never travels into a pane amx starts, with the seven other
+`ANTIGRAVITY_*` names agy sets.
+
+**The task.** agy refuses a positional prompt. A task is one word,
+`--prompt-interactive=<text>`, which keeps a task that opens with `-` from
+reading as a flag. `/` and `@` open popups that take the Enter; `!` opens bash
+mode. One Escape cancels a turn, and a message queued under it goes back into
+the composer.
+
+**Trust.** agy asks before it works in a folder `trustedWorkspaces` in
+`~/.gemini/antigravity-cli/settings.json` does not list by its exact path: a
+trusted parent does not cover its subfolders, and a relative path counts for
+nothing. `--settings` takes a JSON object applied for one run and never saved,
+so under `trust = true` amx passes `--settings={"trustedWorkspaces":[<dir>]}`
+naming the pane's folder. A `--settings` already on the command line is the
+person's, and amx adds none; a project's config may not pass one.
+
+**The dials.** `--model` takes any id `agy models` prints, one `id<TAB>name`
+row each. `--mode` is the permission dial, over `accept-edits`, `auto` and
+`plan`. `--effort` takes `none` through `max`.
+
+**The transcript.** agy keeps two under
+`~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/`. The hooks name
+`transcript_full.jsonl`, whose tool arguments are plain values; the other
+holds them JSON-encoded, and amx reads both. Entries are `USER_INPUT`, with
+the prompt inside a `<USER_REQUEST>` tag, `PLANNER_RESPONSE`, and `GENERIC`
+for a tool's result.
+
+**Not measured.** Images: amx gives agy none. A `/resume` inside a pane to
+another conversation, whose events would name a session the record does not
+hold. A subagent still running when its parent's turn ends, whose Stop then
+says `fullyIdle: false`: amx reads that turn as over.
 
 ## What the dogfood saw
 

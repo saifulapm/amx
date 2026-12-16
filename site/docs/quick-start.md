@@ -1,6 +1,6 @@
 # Quick start
 
-amx starts coding agents (claude, pi, codex, opencode) in tmux panes, keeps a
+amx starts coding agents (claude, pi, codex, opencode, agy) in tmux panes, keeps a
 record of what each one is doing, and gives you one list to watch, answer and
 stop them from. Every action is also a shell command with an exit code, so a
 script or another agent can drive the same fleet.
@@ -20,7 +20,7 @@ done     tidy-the-imports-d4e      2m  the imports are sorted
 | --- | --- |
 | Linux or macOS | amx is a Unix program. |
 | tmux 3.2 or newer | Every agent runs in a tmux pane. Older versions cannot address panes by id. |
-| An agent CLI | `claude`, `pi`, `codex` or `opencode`. amx runs `claude` unless you configure another. See [Agents](agents.md). |
+| An agent CLI | `claude`, `pi`, `codex`, `opencode` or `agy`. amx runs `claude` unless you configure another. See [Agents](agents.md). |
 | git (optional) | For the worktree each agent gets inside a repository. |
 | `gh` or `glab` (optional) | To show pull request numbers on rows. `amx new --pr` needs `gh`. |
 
@@ -63,7 +63,7 @@ Each agent reports to amx through a small plugin or hook file that
 `amx setup` writes. Name the agent you use:
 
 ```sh
-amx setup claude      # or: amx setup pi, amx setup codex, amx setup opencode
+amx setup claude      # or: amx setup pi, codex, opencode or agy
 ```
 
 Run it once per agent you have. A bare `amx setup` lists the names and writes

@@ -51,7 +51,7 @@ amx new [OPTIONS] [TASK] [-- AGENT_ARGS...]
 | --- | --- |
 | `--file <PATH>` | Read the task from a file, or stdin for `-`. One trailing newline is dropped. |
 | `--edit` | Write the task in `$VISUAL`, `$EDITOR` or `vi`. Quitting with an error (`:cq`) starts nothing. |
-| `--image <FILE>` | Give the agent this image with its task; repeat for more. A png, jpeg, webp or gif of at most 20 MB, copied into the agent's record. claude and pi are given the copy as an `@path` word, opencode as an `image: <path>` line above the task, codex as an `--image=<path>` word before its `--`. |
+| `--image <FILE>` | Give the agent this image with its task; repeat for more. A png, jpeg, webp or gif of at most 20 MB, copied into the agent's record. claude and pi are given the copy as an `@path` word, opencode as an `image: <path>` line above the task, codex as an `--image=<path>` word before its `--`. agy is given none, and the image is refused. |
 | `--name <NAME>` | Use this as the id instead of deriving one from the task. |
 | `--role <NAME>` | Take dials and a brief from a role file. See [Scripting](scripting.md#roles). |
 | `--dir <DIR>` | Run in this directory instead of the current one. |
@@ -266,7 +266,7 @@ amx send <ID> --file <PATH>
 | Flag | Does |
 | --- | --- |
 | `--file <PATH>` | Read the message from a file, or stdin for `-`. |
-| `--image <FILE>` | Give the agent this image with the message; repeat for more. Checked as `new --image` checks it, and a refusal (exit 1) sends nothing. claude is given the copy as an `@path` word, pi and opencode as an `image: <path>` line above the message. codex is pasted each path alone, and the message follows once codex shows the image's `[Image #N]` chip; a chip that does not show within 5 s leaves the message unsent (exit 1). |
+| `--image <FILE>` | Give the agent this image with the message; repeat for more. Checked as `new --image` checks it, and a refusal (exit 1) sends nothing. claude is given the copy as an `@path` word, pi and opencode as an `image: <path>` line above the message. codex is pasted each path alone, and the message follows once codex shows the image's `[Image #N]` chip; a chip that does not show within 5 s leaves the message unsent (exit 1). agy is given none, and the image is refused. |
 | `--shell` | Send a message starting with `!`, which claude runs as a shell command with no model. Without it, such a message is refused (exit 1) and nothing is typed. |
 
 A message sent mid-turn waits in the vendor's queue until the agent takes it.
@@ -601,7 +601,8 @@ rest to a process of its own, and the old terminal prints the same line once
 the claude has gone.
 
 Inside a tmux pane, adopt registers the agent in the pane it is typed in. It reads `$TMUX_PANE` and the vendor's session variable
-(`CLAUDE_CODE_SESSION_ID`, `PI_SESSION_ID` or `CODEX_SESSION_ID`). opencode
+(`CLAUDE_CODE_SESSION_ID`, `PI_SESSION_ID`, `CODEX_SESSION_ID` or
+`ANTIGRAVITY_CONVERSATION_ID`). opencode
 sets no such variable, so opencode sessions cannot be adopted. Nothing is sent
 to the agent. amx made no worktree for it and has no launch command, so `stop`
 only ends its pane, and `resume` and `fork` refuse it.
@@ -704,7 +705,7 @@ never removes a worktree and never writes an agent's wiring; that is `setup`.
 Write the plugin, extension or hooks an agent needs to report to amx.
 
 ```sh
-amx setup <claude|pi|codex|opencode> [--subagent]
+amx setup <claude|pi|codex|opencode|agy> [--subagent]
 ```
 
 | Flag | Does |

@@ -26,7 +26,7 @@ https://github.com/user-attachments/assets/a4dac175-5291-4f8e-b8fe-1f94594e24ab
 
 **Run coding agents as tmux panes.**
 
-- **Ordinary panes, no daemon.** Every agent is the real claude, codex, pi or opencode in a tmux session of its own. amx starts it and watches from the outside. Attaching is plain tmux, and killing amx stops nothing.
+- **Ordinary panes, no daemon.** Every agent is the real claude, codex, pi, opencode or agy in a tmux session of its own. amx starts it and watches from the outside. Attaching is plain tmux, and killing amx stops nothing.
 - **One view for all of them.** Run `amx` to see every agent grouped by project, marked working, waiting or done, with what it is doing right now. [The view →](https://saifulapm.github.io/amx/docs/view/)
 - **Answer without switching.** Permission prompts and questions open as cards. Press `y`, pick a number or type a reply, from the view or from a script with `amx answer`.
 - **A worktree each.** In a git repository every agent gets its own worktree and branch, with its pull request number on the row. `amx diff` shows what it changed and `amx sweep` clears what landed. [Worktrees →](https://saifulapm.github.io/amx/docs/worktrees/)
@@ -45,7 +45,7 @@ or `cargo install --locked --git https://github.com/saifulapm/amx` · [binaries]
 amx needs tmux 3.2 or newer. Wire up the agents you use, then check the machine:
 
 ```sh
-amx setup claude    # or pi, codex, opencode
+amx setup claude    # or pi, codex, opencode, agy
 amx doctor
 ```
 

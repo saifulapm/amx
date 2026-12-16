@@ -84,5 +84,5 @@ fi
 
 say ""
 say "Next:"
-say "  amx setup claude   # or pi, codex, opencode"
+say "  amx setup claude   # or pi, codex, opencode, agy"
 say "  amx doctor"

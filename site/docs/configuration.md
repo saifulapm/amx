@@ -232,8 +232,8 @@ args = ["--approve"]
 | `args` | Arguments every agent of this vendor gets. A dial amx would set stands down if the same flag is here. |
 | `env` | Environment variables for every agent of this vendor, over the environment you ran amx in. A leading `~` expands to your home. `AMX_ID`, `AMX_BIN`, `AMX_DIR` and `AMX_AGENT_DIR` cannot be overridden. |
 
-Tables are only accepted for `claude`, `pi`, `codex` and `opencode`. Any other
-table name is a warning.
+Tables are only accepted for `claude`, `pi`, `codex`, `opencode` and `agy`. Any
+other table name is a warning.
 
 ## Project config
 
@@ -272,9 +272,9 @@ Even when allowed, a project file cannot set:
 - in `agent` or a vendor's `args`: a flag that skips or lowers what the vendor
   asks before acting, or settles its folder trust, such as
   `--dangerously-skip-permissions`, `--permission-mode`, `--settings`, codex's
-  `--sandbox` and `-a`, opencode's `--auto` or pi's `--approve`, nor a lone
-  `--`. The flag and its value are dropped; the program and its other
-  arguments stay,
+  `--sandbox` and `-a`, opencode's `--auto`, pi's `--approve` or agy's
+  `--mode`, nor a lone `--`. The flag and its value are dropped; the program
+  and its other arguments stay,
 - in a vendor's `env`: `PATH`, `HOME`, `SHELL`, `BASH_ENV`, `ENV`,
   `NODE_OPTIONS`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`,
   `OPENCODE_CONFIG`, `OPENCODE_CONFIG_CONTENT`, or any `XDG_*`, `GIT_*`,

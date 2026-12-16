@@ -151,7 +151,7 @@ What the card shows:
 
 | Agent | Card |
 | --- | --- |
-| claude, pi, codex, opencode | The conversation from the vendor's transcript: prompts, answers with Markdown rendered, one line per tool call. A finished turn opens at the end of its last answer. |
+| claude, pi, codex, opencode, agy | The conversation from the vendor's transcript: prompts, answers with Markdown rendered, one line per tool call. A finished turn opens at the end of its last answer. |
 | pi, while working | The conversation plus a live tail of the answer being written. |
 | waiting on a question | The question and its choices. |
 | a command row | The last 256 KB of what the command printed, in colour. |

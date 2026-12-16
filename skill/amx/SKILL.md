@@ -5,8 +5,8 @@ description: "Run coding agents as shell commands with amx: spawn one per task, 
 
 # amx: coding agents as shell commands
 
-An amx agent is a coding-agent session (claude, pi, codex or opencode) in its
-own tmux pane. You start it with a task, it works, it may stop on a question,
+An amx agent is a coding-agent session (claude, pi, codex, opencode or agy) in
+its own tmux pane. You start it with a task, it works, it may stop on a question,
 and its turn ends with an answer. Each step is a command with an exit code, so
 driving agents is ordinary shell scripting.
 
@@ -40,7 +40,8 @@ For a person rather than a script: `amx attach <id>` opens the agent's pane,
 `amx adopt`, run inside an agent's tmux pane, puts that running session (you,
 if you run it) on the user's wall as an amx agent. It starts and sends
 nothing. Run it only when the user asks. From codex, use shell mode
-(`!amx adopt`) or the shell tool, which pass `$CODEX_SESSION_ID`. opencode
+(`!amx adopt`) or the shell tool, which pass `$CODEX_SESSION_ID`. From agy,
+use its shell tool, which passes `$ANTIGRAVITY_CONVERSATION_ID`. opencode
 sessions cannot be adopted.
 
 ## Exit codes
@@ -239,10 +240,11 @@ a state you did not expect.
 - **Fork to try another approach.** `amx fork <id> "<task>"` starts a second
   agent on a copy of the conversation, in the same directory as the original,
   so do not drive both at the same files at once. An agent that never
-  recorded a session cannot be forked, and neither can an opencode agent.
-- **Every vendor takes the same verbs.** `--agent opencode` (or `pi`, `codex`)
-  starts that vendor instead of the configured one. A `--model` selects the
-  vendor whose model list holds it. opencode lists none, so pass
+  recorded a session cannot be forked, and neither can an opencode or agy
+  agent.
+- **Every vendor takes the same verbs.** `--agent opencode` (or `pi`, `codex`,
+  `agy`) starts that vendor instead of the configured one. A `--model` selects
+  the vendor whose model list holds it. opencode lists none, so pass
   `--agent opencode` with an opencode model unless the config lists it under
   `[opencode] models`.
 - **Long commands can have a row.** `amx new --exec 'cargo test --all'` runs
