@@ -49,8 +49,9 @@ notifications = "desktop"
 
 # Answer the vendor's folder-trust screen for worktrees amx creates. For claude
 # this writes an entry to claude's own trust store, which outlives the agent.
-# For pi it passes --approve and writes nothing. codex and opencode are not
-# affected. Off by default because the trust store is the vendor's file.
+# For pi it passes --approve, and for agy a --settings object naming the
+# folder; neither writes anything. codex and opencode are not affected. Off by
+# default because the trust store is the vendor's file.
 trust = false
 
 # The dials a new agent starts with. Leave a key out to pass no flag and let

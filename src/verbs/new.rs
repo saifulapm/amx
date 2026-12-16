@@ -796,7 +796,7 @@ fn set_up(
                 lined,
                 launch,
                 id,
-                config.trust,
+                config.trust.then_some(cwd.as_path()),
                 config
                     .harness(registry::program(&launch.agent))
                     .remote_control,
@@ -877,8 +877,8 @@ fn dial_written(exec: bool, dial: &str) -> Option<String> {
 /// The pane's argv: the `--exec` command, or the vendor command with the task.
 ///
 /// `id` is the session a vendor with a start flag opens under. `trust` is the
-/// config key; vendors that answer folder trust with a flag get it here, since
-/// `spawn` has no config. `remote` is the harness's `remote_control` key,
+/// folder the agent runs in when the config's `trust` key is on; vendors that
+/// answer folder trust with a flag get it here, since `spawn` has no config. `remote` is the harness's `remote_control` key,
 /// which opens the vendor to remote control under `id`. `images`
 /// are the copies in the record.
 fn launched(
@@ -886,7 +886,7 @@ fn launched(
     task: &str,
     launch: &Launch,
     id: &str,
-    trust: bool,
+    trust: Option<&Path>,
     remote: bool,
     images: &[PathBuf],
 ) -> Vec<String> {
@@ -1642,7 +1642,7 @@ mod tests {
                 "port the importer",
                 &launch,
                 "port-it-b2c",
-                false,
+                None,
                 false,
                 &[]
             ),
@@ -1679,7 +1679,7 @@ mod tests {
                 "cargo test",
                 &launch,
                 "port-it-b2c",
-                false,
+                None,
                 false,
                 &[]
             ),
@@ -1692,7 +1692,7 @@ mod tests {
                 "port the importer",
                 &launch,
                 "port-it-b2c",
-                false,
+                None,
                 false,
                 &[]
             ),
@@ -1707,7 +1707,7 @@ mod tests {
             Launch::resolve(&Config::default(), &spawn(Some("claude"), [None; 3])).unwrap();
         let task = &spawn(Some("claude"), [None; 3]);
         assert_eq!(
-            launched(task, "go", &launch, "port-it-b2c", false, true, &[]),
+            launched(task, "go", &launch, "port-it-b2c", None, true, &[]),
             [
                 "claude",
                 "--remote-control",
@@ -1725,7 +1725,7 @@ mod tests {
                 "go",
                 &pi,
                 "port-it-b2c",
-                false,
+                None,
                 true,
                 &[]
             ),
@@ -1746,7 +1746,7 @@ mod tests {
                 "",
                 &launch,
                 "port-it-b2c",
-                false,
+                None,
                 false,
                 &[]
             ),
@@ -2251,7 +2251,7 @@ mod tests {
                 "port the importer",
                 &launch,
                 "port-it-b2c",
-                true,
+                Some(Path::new("/srv/app")),
                 false,
                 &[]
             ),
@@ -2270,7 +2270,7 @@ mod tests {
                 "port the importer",
                 &launch,
                 "port-it-b2c",
-                false,
+                None,
                 false,
                 &[]
             ),
@@ -2282,6 +2282,31 @@ mod tests {
                 "port the importer"
             ],
             "and nothing at all without the key"
+        );
+    }
+
+    #[test]
+    fn trust_is_answered_for_agy_with_the_folder_it_runs_in() {
+        // agy keeps no per-run trust flag of its own; a `--settings` object
+        // naming the folder trusts it for the run and writes nothing.
+        let args = spawn(Some("agy"), [None; 3]);
+        let launch = Launch::resolve(&agreed(), &args).unwrap();
+
+        assert_eq!(
+            launched(
+                &args,
+                "port the importer",
+                &launch,
+                "port-it-b2c",
+                Some(Path::new("/srv/app/.amx/port \"it\"")),
+                false,
+                &[]
+            ),
+            [
+                "agy",
+                r#"--settings={"trustedWorkspaces":["/srv/app/.amx/port \"it\""]}"#,
+                "--prompt-interactive=port the importer"
+            ]
         );
     }
 

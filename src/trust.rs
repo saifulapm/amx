@@ -9,7 +9,8 @@
 //! - [`Answer::Store`]: an entry in the vendor's own trust file, written by
 //!   [`seed`] and kept after the run (claude).
 //! - [`Answer::Flag`]: a flag on the vendor's argv that lasts one run and
-//!   writes nothing (pi's `--approve`, added by `spawn`).
+//!   writes nothing (pi's `--approve`, and agy's `--settings` naming the
+//!   folder, added by `spawn`).
 //!
 //! Both need the config's `trust` key. The store is written only for a linked
 //! worktree, whether amx cut it or something else did (`workflow run` passes
@@ -57,6 +58,19 @@ const PI: &str = "pi";
 const APPROVE: &str = "--approve";
 const AS_GOOD_AS: &[&str] = &[APPROVE, "-a", "--no-approve", "-na"];
 
+/// The other vendor whose trust screen amx answers with a flag.
+const AGY: &str = "agy";
+
+/// agy's answer: a `--settings` object, applied for one run and never saved,
+/// whose `trustedWorkspaces` names the folder (agy 1.5.29). agy trusts only
+/// the exact paths listed, not their subfolders, and reads no relative path,
+/// so the flag carries the folder itself. One `--settings` already on the
+/// command line is the person's own, and amx adds none.
+const SETTINGS: &str = r#"--settings={"trustedWorkspaces":[{dir}]}"#;
+
+/// Where [`Flag::send`] holds the folder being trusted, as a JSON string.
+const DIR: &str = "{dir}";
+
 /// How amx answers a vendor's folder-trust screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Answer {
@@ -74,6 +88,15 @@ pub struct Flag {
     /// Every spelling that already settles trust for the run, `send`
     /// included. When the argv carries one, amx adds nothing.
     pub settled: &'static [&'static str],
+}
+
+impl Flag {
+    /// The flag as written for a run in `dir`: [`Flag::send`] with the folder
+    /// in its place, for a vendor whose answer names it.
+    pub fn spelled(&self, dir: &Path) -> String {
+        let named = serde_json::to_string(&dir.to_string_lossy()).unwrap_or_default();
+        self.send.replace(DIR, &named)
+    }
 }
 
 /// How long to wait for the vendor's lock, and how often to retry.
@@ -123,6 +146,10 @@ pub fn answers_for(vendor: &Vendor) -> Option<Answer> {
         PI => Some(Answer::Flag(Flag {
             send: APPROVE,
             settled: AS_GOOD_AS,
+        })),
+        AGY => Some(Answer::Flag(Flag {
+            send: SETTINGS,
+            settled: &["--settings"],
         })),
         _ => None,
     }
@@ -687,6 +714,13 @@ mod tests {
                     Some(Answer::Flag(Flag {
                         send: "--approve",
                         settled: &["--approve", "-a", "--no-approve", "-na"],
+                    }))
+                ),
+                (
+                    "agy",
+                    Some(Answer::Flag(Flag {
+                        send: r#"--settings={"trustedWorkspaces":[{dir}]}"#,
+                        settled: &["--settings"],
                     }))
                 ),
             ]

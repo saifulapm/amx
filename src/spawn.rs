@@ -183,8 +183,9 @@ impl Default for Dials {
 ///
 /// `session` is the agent's id: offered to a vendor with a start flag
 /// ([`opens_under_id`] answers that without building the argv), and written
-/// with the vendor's name flag ([`with_name`]). `trust` is the
-/// config key; without it no trust flag is written. Every flag amx adds yields
+/// with the vendor's name flag ([`with_name`]). `trust` is the folder the
+/// agent runs in when the config's `trust` key is on; without it no trust
+/// flag is written. Every flag amx adds yields
 /// to one already on the command line, so the vendor never gets a flag twice.
 /// `images` are paths in the record, handed over as the vendor's table entry
 /// says it takes them at start.
@@ -194,7 +195,7 @@ pub fn vendor_command(
     vendor_args: &[String],
     task: &str,
     session: Option<&str>,
-    trust: bool,
+    trust: Option<&Path>,
     images: &[PathBuf],
 ) -> Vec<String> {
     let command: Vec<String> = agent.split_whitespace().map(str::to_string).collect();
@@ -414,17 +415,15 @@ fn trust_flag(
     agent: &str,
     carried: &[&str],
     vendor_args: &[String],
-    trust: bool,
+    trust: Option<&Path>,
 ) -> Option<String> {
-    if !trust {
-        return None;
-    }
+    let dir = trust?;
     let flag = crate::trust::flag_for(agent)?;
     let settled = flag
         .settled
         .iter()
         .any(|written| already(written, carried, vendor_args));
-    (!settled).then(|| flag.send.to_string())
+    (!settled).then(|| flag.spelled(dir))
 }
 
 /// The session flag and the id it opens, or nothing.
@@ -1147,7 +1146,7 @@ mod tests {
             &["--session-id".to_string(), "abc-123".to_string()],
             "fix the login bug",
             None,
-            false,
+            None,
             &[],
         );
         assert_eq!(
@@ -1176,7 +1175,7 @@ mod tests {
             &["--session-id".to_string(), "abc-123".to_string()],
             "fix the login bug",
             None,
-            false,
+            None,
             &[],
         );
         assert_eq!(
@@ -1211,7 +1210,7 @@ mod tests {
             &["--model=sonnet".to_string()],
             "fix the login bug",
             None,
-            false,
+            None,
             &[],
         );
         assert_eq!(
@@ -1242,7 +1241,7 @@ mod tests {
             &[],
             "fix the login bug",
             None,
-            false,
+            None,
             &[],
         );
         assert_eq!(command, ["mock-claude", "fix the login bug"]);
@@ -1258,7 +1257,7 @@ mod tests {
             &[],
             "fix the login bug",
             None,
-            false,
+            None,
             &[],
         );
         let with = vendor_command(
@@ -1267,7 +1266,7 @@ mod tests {
             &[],
             "fix the login bug",
             Some("fix-login-a1b"),
-            false,
+            None,
             &[],
         );
         assert_eq!(without, ["claude", "--", "fix the login bug"]);
@@ -1390,7 +1389,7 @@ mod tests {
             &[],
             "fix the login bug",
             None,
-            true,
+            Some(Path::new("/srv/app")),
             &[],
         );
         assert_eq!(approved, ["pi", "--approve", "--", "fix the login bug"]);
@@ -1401,7 +1400,7 @@ mod tests {
             &[],
             "fix the login bug",
             None,
-            false,
+            None,
             &[],
         );
         assert_eq!(ungated, ["pi", "--", "fix the login bug"]);
@@ -1419,7 +1418,7 @@ mod tests {
             &[],
             "@alice asked for this",
             None,
-            false,
+            None,
             &[],
         );
         assert_eq!(pi, ["pi", "--", " @alice asked for this"]);
@@ -1430,7 +1429,7 @@ mod tests {
             &[],
             "@alice asked for this",
             None,
-            false,
+            None,
             &[],
         );
         assert_eq!(claude, ["claude", "--", "@alice asked for this"]);
@@ -1442,7 +1441,7 @@ mod tests {
         // variadic flag such as `--add-dir` as another value for it.
         let dash = |agent: &str, args: &[&str], task: &str| {
             let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
-            vendor_command(agent, &Dials::default(), &args, task, None, false, &[])
+            vendor_command(agent, &Dials::default(), &args, task, None, None, &[])
         };
         assert_eq!(
             dash("claude", &[], "- reply ok"),
@@ -1476,7 +1475,7 @@ mod tests {
                 &args,
                 "fix it",
                 Some("fix-it-a1b"),
-                false,
+                None,
                 &[],
             )
         };
@@ -1513,7 +1512,7 @@ mod tests {
             &[],
             "fix it",
             Some("fix-it-a1b"),
-            false,
+            None,
             &[],
         );
         assert!(!pi.contains(&"-n".to_string()), "{pi:?}");
@@ -1599,7 +1598,7 @@ mod tests {
             &[],
             "fix the login bug",
             None,
-            true,
+            Some(Path::new("/srv/app")),
             &[],
         );
         assert_eq!(claude, ["claude", "--", "fix the login bug"]);
@@ -1610,7 +1609,7 @@ mod tests {
             &[],
             "fix the login bug",
             None,
-            true,
+            Some(Path::new("/srv/app")),
             &[],
         );
         assert_eq!(
@@ -1628,23 +1627,28 @@ mod tests {
         // `--no-approve`.
         for written in ["--approve", "-a", "--no-approve", "-na"] {
             assert_eq!(
-                trust_flag("pi", &[written], &[], true),
+                trust_flag("pi", &[written], &[], Some(Path::new("/srv/app"))),
                 None,
                 "{written}, written in the configured command"
             );
             assert_eq!(
-                trust_flag("pi", &[], &[written.to_string()], true),
+                trust_flag(
+                    "pi",
+                    &[],
+                    &[written.to_string()],
+                    Some(Path::new("/srv/app"))
+                ),
                 None,
                 "{written}, written after the separator"
             );
         }
         assert_eq!(
-            trust_flag("pi", &["--approve=yes"], &[], true),
+            trust_flag("pi", &["--approve=yes"], &[], Some(Path::new("/srv/app"))),
             None,
             "a spelling pi would not read is still somebody saying it themselves"
         );
         assert_eq!(
-            trust_flag("pi", &[], &[], true),
+            trust_flag("pi", &[], &[], Some(Path::new("/srv/app"))),
             Some("--approve".to_string()),
             "and an argv that says nothing about the folder is answered"
         );
@@ -1660,7 +1664,7 @@ mod tests {
             &[],
             "fix the login bug",
             Some("fix-login-a1b"),
-            false,
+            None,
             &[],
         );
         assert_eq!(command, ["fix the login bug"]);
@@ -1675,7 +1679,7 @@ mod tests {
             &[],
             "fix the login bug",
             Some("fix-login-a1b"),
-            false,
+            None,
             &[],
         );
         assert_eq!(command, ["pi", "-c", "--", "fix the login bug"]);

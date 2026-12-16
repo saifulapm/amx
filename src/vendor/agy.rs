@@ -59,11 +59,14 @@ pub const VENDOR: Vendor = Vendor {
         "ANTIGRAVITY_LS_VERSION",
     ],
     // Hook payloads name the transcript. No Fork: agy has no fork flag.
+    // Trust is a `--settings` object naming the pane's folder, which lasts
+    // one run and writes nothing; see `crate::trust`.
     capabilities: &[
         Capability::Hooks,
         Capability::Transcript,
         Capability::Resume,
         Capability::Adopt,
+        Capability::Trust,
     ],
     hooks: Some(HOOKS),
     // Read off live panes at three widths.
@@ -160,8 +163,12 @@ pub const VENDOR: Vendor = Vendor {
     cancel_presses: 1,
     interrupt_signal: None,
     launch: &[],
-    // `--mode` is the permission dial's own flag.
-    unasked: &[Unasked::bare("--dangerously-skip-permissions")],
+    // `--mode` is the permission dial's own flag. `--settings` can grant
+    // permissions and trust folders; it takes the next word.
+    unasked: &[
+        Unasked::bare("--dangerously-skip-permissions"),
+        Unasked::valued("--settings"),
+    ],
     images: None,
 };
 
