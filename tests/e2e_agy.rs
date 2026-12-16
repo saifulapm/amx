@@ -339,20 +339,71 @@ fn a_model_only_agy_lists_starts_agy_and_one_it_does_not_is_refused() {
         )
     };
 
-    let out = new("listed-a1b", "gemini-4-neon-low");
-    assert!(
-        out.status.success(),
-        "amx new: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    assert_eq!(amx.meta("listed-a1b")["agent"], "agy");
-    let argv = said(&amx, "listed-a1b", "argv: ");
-    assert!(argv.contains("--model gemini-4-neon-low"), "{argv}");
+    // agy's picker and amx's model key name the model; a full id from
+    // `agy models` still picks agy.
+    for (id, model) in [
+        ("named-a1b", "gemini-4-neon"),
+        ("whole-c3d", "gemini-4-neon-low"),
+    ] {
+        let out = new(id, model);
+        assert!(
+            out.status.success(),
+            "amx new --model {model}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(amx.meta(id)["agent"], "agy");
+        let argv = said(&amx, id, "argv: ");
+        assert!(argv.contains(&format!("--model {model} ")), "{argv}");
+    }
 
     let out = new("unlisted-b2c", "gemini-0-ghost");
     assert!(!out.status.success(), "a model agy does not list");
     let why = String::from_utf8_lossy(&out.stderr);
     assert!(why.contains("agy models"), "{why}");
+}
+
+#[test]
+fn an_agy_model_runs_at_an_effort_agy_lists_for_it_and_no_other() {
+    // agy 1.5.29 runs its default model, saying nothing, for an effort it
+    // does not list for the model, so amx refuses it before starting.
+    let amx = Harness::new();
+    amx.config("trust = true\n");
+    let dir = amx.home().to_string_lossy().into_owned();
+    let new = |id: &str, model: &str, effort: &str| {
+        amx_with_agy(
+            &amx,
+            "takes-a-turn",
+            &[
+                "new", "--name", id, "--dir", &dir, "--agent", "agy", "--model", model, "--effort",
+                effort, TASK,
+            ],
+        )
+    };
+
+    let out = new("low-a1b", "gemini-4-neon", "low");
+    assert!(
+        out.status.success(),
+        "amx new: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let argv = said(&amx, "low-a1b", "argv: ");
+    assert!(
+        argv.contains("--model gemini-4-neon --effort low"),
+        "{argv}"
+    );
+
+    let out = new("max-b2c", "gemini-4-neon", "max");
+    assert_eq!(out.status.code(), Some(64), "an effort agy does not list");
+    let why = String::from_utf8_lossy(&out.stderr);
+    assert!(why.contains("agy runs gemini-4-neon at high, low"), "{why}");
+
+    let out = new("whole-c3d", "gemini-4-neon-high", "low");
+    assert_eq!(out.status.code(), Some(64), "an id that names its effort");
+    let why = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        why.contains("pass --model gemini-4-neon --effort low"),
+        "{why}"
+    );
 }
 
 /// A mock agy started by hand in a tmux session of its own, as a person

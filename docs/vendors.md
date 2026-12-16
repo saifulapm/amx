@@ -848,8 +848,16 @@ so under `trust = true` amx passes `--settings={"trustedWorkspaces":[<dir>]}`
 naming the pane's folder. A `--settings` already on the command line is the
 person's, and amx adds none; a project's config may not pass one.
 
-**The dials.** `--model` takes any id `agy models` prints, one `id<TAB>name`
-row each. `--mode` is the permission dial, over `accept-edits`, `auto` and
+**The dials.** `agy models` prints one `id<TAB>name` row per model and
+effort: `gemini-4-neon-high` is Gemini 4 Neon at high. agy takes the model's
+name with `--effort` (`--model gemini-4-neon --effort high`), and a bare name
+runs at the model's own default effort, so amx lists each model once by name
+(`models::named`) and the effort dial sets the rest. A full id is still taken
+alone. Measured on 2026-12-16: for a model agy does not list, an effort it does
+not list for the model, or a full id beside `--effort`, agy runs Gemini 4 Neon
+at high and says nothing, so `new` refuses each (`models::checked`), naming
+what agy lists. The three `gemini-pro-orchestrator` ids end in no effort and
+take none. `--mode` is the permission dial, over `accept-edits`, `auto` and
 `plan`. `--effort` takes `none` through `max`.
 
 **The transcript.** agy keeps two under

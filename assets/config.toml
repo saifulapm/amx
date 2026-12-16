@@ -67,8 +67,9 @@ trust = false
 #             workspace-write or danger-full-access; effort is low, medium,
 #             high, xhigh or max.
 #   opencode: model is provider/model; permission is auto; no effort dial.
-#   agy:      model is any id `agy models` lists; permission is accept-edits,
-#             auto or plan; effort is none, low, medium, high, xhigh or max.
+#   agy:      model is a model `agy models` lists, by name (gemini-4-neon);
+#             permission is accept-edits, auto or plan; effort is none, low,
+#             medium, high, xhigh or max, as agy lists it for the model.
 # model = "opus"
 # permission = "plan"
 # effort = "high"
@@ -201,5 +202,5 @@ shelve_after = 259200
 # OPENCODE_CONFIG_CONTENT set here replaces the model amx would have passed.
 
 [agy]
-# models = ["gemini-4-neon-high", "claude-opus-5-5-high"]
+# models = ["gemini-4-neon", "claude-opus-5-5"]
 # args = ["--sandbox"]

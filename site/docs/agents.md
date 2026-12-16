@@ -86,7 +86,7 @@ vendor uses its own default.
 | pi | `--model`: any `provider/id` from `pi --list-models` | none | `--thinking`: `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` |
 | codex | `--model`: any model codex lists | `--sandbox`: `read-only`, `workspace-write`, `danger-full-access` | `-c model_reasoning_effort=`: `low`, `medium`, `high`, `xhigh`, `max` |
 | opencode | the `model` in `OPENCODE_CONFIG_CONTENT` | `--auto`: `auto` | none |
-| agy | `--model`: any model `agy models` lists | `--mode`: `accept-edits`, `auto`, `plan` | `--effort`: `none`, `low`, `medium`, `high`, `xhigh`, `max` |
+| agy | `--model`: a model `agy models` lists, by its name (`gemini-4-neon`) | `--mode`: `accept-edits`, `auto`, `plan` | `--effort`: `none`, `low`, `medium`, `high`, `xhigh`, `max` |
 
 A value outside the list, or a dial the vendor lacks, is refused with exit 64
 and the valid values:
@@ -123,7 +123,7 @@ Where each list comes from:
 | pi | `pi --list-models`, cached for an hour |
 | codex | `codex debug models`, the ones its own picker shows, cached for an hour |
 | opencode | none; use `--agent opencode` or the config's `[opencode] models` |
-| agy | `agy models`, cached for an hour |
+| agy | `agy models`, by model name without the effort, cached for an hour |
 
 A `models` list in a vendor's config table replaces the vendor's own. A model
 nobody lists is refused, naming what each vendor takes. `--agent` settles the
@@ -192,6 +192,15 @@ agy trusts a folder only by its exact path. With `trust = true`, amx passes
 `--settings={"trustedWorkspaces":["<folder>"]}` naming the folder the agent
 runs in, which lasts for that run and writes nothing. A `--settings` of your
 own stands, and amx adds none. amx gives agy no images.
+
+`agy models` prints one id per model and effort (`gemini-4-neon-high`), and
+agy takes them as `--model gemini-4-neon --effort high`. So amx offers each
+model once by name, and `--effort` sets the effort. A full id still works on
+its own. agy runs its default model, without a word, for a model or an effort
+it does not list, so amx refuses those and names what agy lists instead.
+pi's own list can carry the same names (`openrouter/google/gemini-4-neon`);
+a bare `--model` then goes to whichever comes first, so name the agent with
+`--agent agy`.
 
 ## Vendor tables in the config
 

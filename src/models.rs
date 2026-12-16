@@ -18,11 +18,46 @@ use std::time::{Duration, SystemTime};
 const FRESH_FOR: Duration = Duration::from_secs(3600);
 
 /// Every model `vendor` offers.
+///
+/// A listing of ids names one id per model and effort, so its models are
+/// named without their effort ([`named`]), which the effort dial sets.
 pub fn models_of(vendor: &Vendor, config: &Config) -> Vec<String> {
     let written = config.harness(vendor.name).models;
     if !written.is_empty() {
         return written;
     }
+    match vendor.models {
+        Models::Ids(_) => named(vendor, listing(vendor)),
+        _ => listing(vendor),
+    }
+}
+
+/// Whether `vendor` takes `model` by name: a model [`models_of`] offers, or an
+/// id its listing prints whole, effort and all.
+pub fn offers(vendor: &Vendor, config: &Config, model: &str) -> bool {
+    lists_model(&models_of(vendor, config), model)
+        || (matches!(vendor.models, Models::Ids(_))
+            && config.harness(vendor.name).models.is_empty()
+            && lists_model(&listing(vendor), model))
+}
+
+/// The refusal for a model and effort a vendor listing ids would not run, or
+/// `Ok` when it would, or there is nothing to check them against.
+///
+/// Only a listing of ids says which efforts each model runs at; a config's
+/// own list and every other listing say nothing of efforts.
+pub fn checked(vendor: &Vendor, config: &Config, model: &str, effort: &str) -> Result<(), String> {
+    if model == DEFAULT
+        || !matches!(vendor.models, Models::Ids(_))
+        || !config.harness(vendor.name).models.is_empty()
+    {
+        return Ok(());
+    }
+    refusal(vendor, &listing(vendor), model, effort).map_or(Ok(()), Err)
+}
+
+/// The listing as the vendor's program prints it, or its dial's cycle.
+fn listing(vendor: &Vendor) -> Vec<String> {
     match vendor.models {
         Models::Cycle => cycle(vendor),
         Models::Printed(argv) => printed(
@@ -47,6 +82,80 @@ pub fn models_of(vendor: &Vendor, config: &Config) -> Vec<String> {
             SystemTime::now(),
         ),
     }
+}
+
+/// The models in a listing of `ids`, each once and in order: an id ending in
+/// `-<effort>`, for an effort `vendor`'s dial offers, is that model at that
+/// effort. agy 1.5.29 prints `gemini-4-neon-high` and takes it as
+/// `--model gemini-4-neon --effort high`.
+fn named(vendor: &Vendor, ids: Vec<String>) -> Vec<String> {
+    let mut models: Vec<String> = Vec::new();
+    for id in ids {
+        let model = without_effort(vendor, &id).map_or(id.clone(), |(model, _)| model.to_string());
+        if !models.contains(&model) {
+            models.push(model);
+        }
+    }
+    models
+}
+
+/// `id` split into its model and its effort, when it ends in `-<effort>` for
+/// an effort `vendor`'s dial offers.
+fn without_effort<'a>(vendor: &Vendor, id: &'a str) -> Option<(&'a str, &'a str)> {
+    let (model, effort) = id.rsplit_once('-')?;
+    let offered = vendor.effort.is_some_and(|dial| {
+        dial.cycle
+            .iter()
+            .any(|word| *word != DEFAULT && *word == effort)
+    });
+    (offered && !model.is_empty()).then_some((model, effort))
+}
+
+/// What is wrong with `model` at `effort` for a vendor that printed `ids`, or
+/// `None`. agy 1.5.29 runs its default model, saying nothing, for a model it
+/// does not list, an effort it does not list for the model, or an id that
+/// names its effort beside an `--effort`, so amx refuses each before it
+/// starts anything. With no listing, or no model asked for, nothing is known.
+fn refusal(vendor: &Vendor, ids: &[String], model: &str, effort: &str) -> Option<String> {
+    if ids.is_empty() || model == DEFAULT {
+        return None;
+    }
+    let program = vendor.name;
+    let models = named(vendor, ids.to_vec());
+    let listed = |word: &str| ids.iter().any(|id| id == word);
+    let a_model = models.iter().any(|named| named == model);
+    let unknown = || format!("--model {model:?}: {program} lists {}", models.join(", "));
+    if effort == DEFAULT {
+        return (!a_model && !listed(model)).then(unknown);
+    }
+    if listed(&format!("{model}-{effort}")) {
+        return None;
+    }
+    if a_model {
+        let efforts: Vec<&str> = ids
+            .iter()
+            .filter_map(|id| without_effort(vendor, id))
+            .filter(|(named, _)| *named == model)
+            .map(|(_, effort)| effort)
+            .collect();
+        return Some(match efforts.is_empty() {
+            true => format!(
+                "--effort {effort:?}: {program} runs {model} at no effort of its own; leave --effort out"
+            ),
+            false => format!(
+                "--effort {effort:?}: {program} runs {model} at {}",
+                efforts.join(", ")
+            ),
+        });
+    }
+    if listed(model)
+        && let Some((named, _)) = without_effort(vendor, model)
+    {
+        return Some(format!(
+            "--model {model:?} names its effort; pass --model {named} --effort {effort}"
+        ));
+    }
+    Some(unknown())
 }
 
 /// Whether `word` names one of `list`.
@@ -306,6 +415,84 @@ mod tests {
         let listing = "gemini-4-neon-high\tGemini 4 Neon (High)\nclaude-opus-5-5-low\tClaude Opus 5.5 (Low)\n\n";
 
         assert_eq!(ids(listing), ["gemini-4-neon-high", "claude-opus-5-5-low"]);
+    }
+
+    /// `agy models` on agy 1.5.29, abridged: one id per model and effort,
+    /// and three orchestrator ids whose last word is not an effort.
+    fn agy_ids() -> Vec<String> {
+        [
+            "gemini-4-neon-high",
+            "gemini-4-neon-xhigh",
+            "gemini-4-neon-low",
+            "gemini-pro-orchestrator-neon",
+            "gemini-pro-orchestrator",
+            "claude-opus-5-5-low",
+            "claude-opus-5-5-high",
+        ]
+        .map(str::to_string)
+        .to_vec()
+    }
+
+    #[test]
+    fn an_id_listing_names_each_model_once_without_its_effort() {
+        // agy takes `--model gemini-4-neon --effort low`, and its own picker
+        // lists the model once, so the model key walks names, not efforts.
+        assert_eq!(
+            named(entry("agy"), agy_ids()),
+            [
+                "gemini-4-neon",
+                "gemini-pro-orchestrator-neon",
+                "gemini-pro-orchestrator",
+                "claude-opus-5-5"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_model_or_effort_agy_would_swap_for_its_default_is_refused() {
+        // agy 1.5.29 runs Gemini 4 Neon at high, saying nothing, for a model
+        // it does not list, an effort it does not list for the model, or a
+        // model id that already names its effort beside an `--effort`.
+        let agy = entry("agy");
+        let ids = agy_ids();
+        let refused = |model: &str, effort: &str| refusal(agy, &ids, model, effort);
+
+        for (model, effort) in [
+            ("gemini-4-neon", DEFAULT),
+            ("gemini-4-neon", "low"),
+            ("gemini-4-neon-high", DEFAULT),
+            (DEFAULT, "max"),
+            (DEFAULT, DEFAULT),
+        ] {
+            assert_eq!(refused(model, effort), None, "{model} at {effort}");
+        }
+        assert_eq!(
+            refused("gemini-4-neon", "max").as_deref(),
+            Some("--effort \"max\": agy runs gemini-4-neon at high, xhigh, low")
+        );
+        assert_eq!(
+            refused("gemini-pro-orchestrator", "low").as_deref(),
+            Some(
+                "--effort \"low\": agy runs gemini-pro-orchestrator at no effort of its own; leave --effort out"
+            )
+        );
+        assert_eq!(
+            refused("gemini-4-neon-high", "low").as_deref(),
+            Some(
+                "--model \"gemini-4-neon-high\" names its effort; pass --model gemini-4-neon --effort low"
+            )
+        );
+        assert_eq!(
+            refused("gemini-0-ghost", DEFAULT).as_deref(),
+            Some(
+                "--model \"gemini-0-ghost\": agy lists gemini-4-neon, gemini-pro-orchestrator-neon, gemini-pro-orchestrator, claude-opus-5-5"
+            )
+        );
+        assert_eq!(
+            refusal(agy, &[], "gemini-0-ghost", "max"),
+            None,
+            "with no listing read there is nothing to check against"
+        );
     }
 
     #[test]

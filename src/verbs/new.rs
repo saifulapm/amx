@@ -94,6 +94,11 @@ impl Launch {
                 *resolved = value.to_string();
             }
         }
+        // A model and effort the vendor would swap for its default, saying
+        // nothing, are refused here rather than run as another model.
+        if let Some(entry) = entry {
+            models::checked(entry, config, &dials.model, &dials.effort)?;
+        }
 
         Ok(Launch { agent, dials })
     }
@@ -156,7 +161,7 @@ fn harness_for(config: &Config, model: &str) -> Result<&'static Vendor, String> 
     let mut said = Vec::new();
     for vendor in asked(config) {
         let list = models::models_of(vendor, config);
-        if models::lists_model(&list, model)
+        if models::offers(vendor, config, model)
             || (Some(vendor.name) == configured && takes_unlisted(vendor, &list, model))
         {
             return Ok(vendor);
