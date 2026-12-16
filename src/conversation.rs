@@ -1956,6 +1956,9 @@ mod tests {
     const AGY_INTERRUPT: &str = include_str!("../tests/agy/transcripts/interrupt.jsonl");
     const AGY_QUEUED: &str = include_str!("../tests/agy/transcripts/queued.jsonl");
     const AGY_SUBAGENT: &str = include_str!("../tests/agy/transcripts/subagent.jsonl");
+    /// The same turn as `AGY_TURN`, from the `transcript_full.jsonl` beside
+    /// it that hook payloads name, whose call arguments are not encoded.
+    const AGY_TURN_FULL: &str = include_str!("../tests/agy/transcripts/turn-full.jsonl");
 
     #[test]
     fn conversation_reads_an_agy_transcript_in_order() {
@@ -1971,6 +1974,10 @@ mod tests {
                 tool("run_command", Some("echo hi")),
                 Said::Text("done".to_string()),
             ]
+        );
+        assert_eq!(
+            read(Transcript::Agy, AGY_TURN_FULL),
+            read(Transcript::Agy, AGY_TURN)
         );
         // agy's system messages about a subagent are not the person's.
         let said = read(Transcript::Agy, AGY_SUBAGENT);
