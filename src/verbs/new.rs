@@ -198,7 +198,7 @@ fn asked(config: &Config) -> impl Iterator<Item = &'static Vendor> {
 /// answers for is named by the form it takes.
 fn takes(vendor: &Vendor, config: &Config, list: &[String]) -> String {
     match vendor.models {
-        Models::Printed(argv) | Models::Json(argv)
+        Models::Printed(argv) | Models::Json(argv) | Models::Ids(argv)
             if config.harness(vendor.name).models.is_empty() =>
         {
             format!(

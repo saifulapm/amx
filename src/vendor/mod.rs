@@ -77,6 +77,9 @@ pub enum Models {
     /// The output is an object whose `models` each carry a `slug` and a
     /// `visibility`; only slugs with visibility `list` are offered.
     Json(&'static [&'static str]),
+    /// The vendor prints one model per row, the id first and tab-separated
+    /// from anything after it, when run with these arguments: a subcommand.
+    Ids(&'static [&'static str]),
 }
 
 /// A point in a turn that amx listens for.
@@ -1107,7 +1110,7 @@ mod tests {
         match models {
             Models::Cycle => true,
             Models::Printed(argv) => argv.first().is_some_and(|word| word.starts_with('-')),
-            Models::Json(argv) => !argv.is_empty(),
+            Models::Json(argv) | Models::Ids(argv) => !argv.is_empty(),
         }
     }
 

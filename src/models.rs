@@ -39,6 +39,13 @@ pub fn models_of(vendor: &Vendor, config: &Config) -> Vec<String> {
             kept_at(vendor.name).as_deref(),
             SystemTime::now(),
         ),
+        Models::Ids(argv) => printed(
+            vendor.name,
+            argv,
+            ids,
+            kept_at(vendor.name).as_deref(),
+            SystemTime::now(),
+        ),
     }
 }
 
@@ -149,6 +156,18 @@ fn rows(listing: &str) -> Vec<String> {
             let model = columns.next()?;
             Some(format!("{provider}/{model}"))
         })
+        .collect()
+}
+
+/// Models from a listing with no header and one model per row: the first
+/// tab-separated column, the id. What follows it is a name for people.
+fn ids(listing: &str) -> Vec<String> {
+    listing
+        .lines()
+        .filter_map(|row| row.split('\t').next())
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .map(str::to_string)
         .collect()
 }
 
@@ -278,6 +297,15 @@ mod tests {
 
         assert_eq!(list, ["openai/gpt-5", "anthropic/claude-opus-5"]);
         assert!(cache.exists(), "and it is kept for the next spawn");
+    }
+
+    #[test]
+    fn a_listing_of_ids_offers_each_rows_first_column() {
+        // `agy models` (1.5.29) prints no header on stdout, then one id and
+        // its display name per row, tab-separated.
+        let listing = "gemini-4-neon-high\tGemini 4 Neon (High)\nclaude-opus-5-5-low\tClaude Opus 5.5 (Low)\n\n";
+
+        assert_eq!(ids(listing), ["gemini-4-neon-high", "claude-opus-5-5-low"]);
     }
 
     #[test]
